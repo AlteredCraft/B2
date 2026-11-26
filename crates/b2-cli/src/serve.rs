@@ -195,7 +195,7 @@ impl Session {
                 src,
                 dst,
                 edge_type,
-            } => to_value(self.vault(true)?.link(src, dst, edge_type, None)?),
+            } => to_value(self.vault(true)?.link(src, dst, edge_type)?),
             Op::Reindex { force } => to_value(self.reindex(*force, id, out)?),
         }
     }
