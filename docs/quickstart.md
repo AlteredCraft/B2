@@ -181,6 +181,39 @@ and they never decide what appears.
 - A list with fewer than a dozen candidates, or one indexed with the fake embedder, is
   ungraded and says so.
 
+## Long-running mode
+
+`b2 serve` is for a program that calls B2 many times, like the Obsidian plugin. It keeps one
+process open per vault, so the embedding model loads once instead of on every `search`. It
+loads on the first request that needs it; `similar`, `explain` and the other reads over
+stored vectors never load it.
+
+```console
+$ b2 -C ~/notes serve
+{"id": 1, "op": "similar", "args": {"note": "notes/spaced-repetition", "limit": 5}}
+{"id":1,"ok":[{"path":"notes/cramming.md","score":0.7132, ...}]}
+```
+
+The protocol is JSON Lines: one request per line on stdin, and one reply line on stdout for
+each request, in order.
+
+- **A request** is `{"id": …, "op": "…", "args": {…}}`. The `id` can be any JSON value and
+  is echoed back. The ops are `status`, `similar`, `similar_explain`, `search`, `neighbors`,
+  `explain`, `link` and `reindex`. Their args use the CLI's names and defaults: `note`,
+  `limit` (default 10), `other` (the `--explain` note), `query`, `exclude`, `src`, `dst`,
+  `type` (default `references`) and `force`. An unknown arg is an error.
+- **A reply** is `{"id": …, "ok": …}`, where `ok` is exactly what the matching `--json`
+  command prints, or `{"id": …, "error": "…"}` with the message the CLI would print. A line
+  that isn't a JSON object gets `"id": null`. The process keeps running either way.
+- **Events** come before a reply when an op has progress to report, as
+  `{"id": …, "event": "…", …}`. `reindex` sends one `progress` event per embed batch.
+- End of input exits with status 0. Logging stays on stderr.
+
+`serve` needs `-C` (or `B2_VAULT_PATH`), because `link` and `reindex` write. Its reindex
+takes the same lock as `b2 reindex`, so `b2 status` and `b2 reindex --cancel` work on it
+from a terminal. The model is read once, so restart `serve` after changing the embedding
+model.
+
 ## Commands
 
 | Command | What it does |
@@ -200,6 +233,7 @@ and they never decide what appears.
 | `b2 rm <target>` | Delete a note, file or folder (`-r`). Inbound links dangle and are surfaced. |
 | `b2 ask <question>` | One grounded, cited answer. `--json` is a JSONL event stream. |
 | `b2 chat` | Interactive grounded chat. |
+| `b2 serve` | Answer JSON requests on stdin, one per line, with the model kept loaded. For programs such as the Obsidian plugin. |
 
 Notes are addressed by vault-relative path, with or without `.md`. `b2 --help` includes the
 retrieval loop for agents.

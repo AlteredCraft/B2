@@ -5,6 +5,12 @@ use crate::error::CliError;
 use clap::{Args, Parser, Subcommand};
 use std::path::{Path, PathBuf};
 
+/// The list length `search`, `similar` and `why` default to, here and under `b2 serve`.
+pub const DEFAULT_LIMIT: usize = 10;
+
+/// The relation `link` writes when no `--type` is given, here and under `b2 serve`.
+pub const DEFAULT_RELATION: &str = "references";
+
 /// The retrieval loop, stated where an agent will actually read it (`b2 --help`) —
 /// the toolset carrying its own usage instructions, the way an MCP server ships its
 /// tool descriptions. The loop itself lives in the *caller*: B2's part is dumb,
@@ -40,7 +46,7 @@ pub struct Cli {
     /// Vault root (the folder of Markdown). The index lives in `<vault>/.b2/`.
     /// Set it with `-C <path>` or `$B2_VAULT_PATH` (the flag wins). Read-only commands
     /// fall back to the current dir; commands that write (`reindex`/`add`/`write`/`mv`/
-    /// `rm`/`link`) require it explicitly, so they can never silently touch the wrong
+    /// `rm`/`link`/`serve`) require it explicitly, so they can never silently touch the wrong
     /// directory.
     #[arg(short = 'C', long = "vault", global = true, env = "B2_VAULT_PATH")]
     pub vault: Option<PathBuf>,
@@ -135,7 +141,7 @@ pub enum Command {
     Search {
         query: String,
         /// Maximum number of notes to return.
-        #[arg(long, default_value_t = 10)]
+        #[arg(long, default_value_t = DEFAULT_LIMIT)]
         limit: usize,
         /// Leave a note out of the results: a vault-relative path exactly as a
         /// previous search served it (repeatable). The follow-up-search flag for
@@ -156,7 +162,7 @@ pub enum Command {
         /// The note to find similar notes for: a vault-relative path.
         note: String,
         /// Maximum number of similar notes to return.
-        #[arg(long, default_value_t = 10)]
+        #[arg(long, default_value_t = DEFAULT_LIMIT)]
         limit: usize,
         /// Explain one note against NOTE's list instead of printing the list: where it
         /// stands (and why, if it is not a card), and the passage pairs behind it. No
@@ -173,7 +179,7 @@ pub enum Command {
         /// The target note (the edge points *to* it): a vault-relative path.
         dst: String,
         /// The relation verb (a core verb: references/supports/contradicts).
-        #[arg(long = "type", default_value = "references")]
+        #[arg(long = "type", default_value = DEFAULT_RELATION)]
         edge_type: String,
     },
     /// Ask one question about your vault and stream a grounded answer. The model
@@ -199,7 +205,7 @@ pub enum Command {
         /// The suggested note to explain: a vault-relative path.
         candidate: String,
         /// The length of the `similar` list the rank is quoted against.
-        #[arg(long, default_value_t = 10)]
+        #[arg(long, default_value_t = DEFAULT_LIMIT)]
         limit: usize,
         #[command(flatten)]
         llm: LlmArgs,
@@ -212,6 +218,14 @@ pub enum Command {
         #[command(flatten)]
         llm: LlmArgs,
     },
+    /// Run as a long-lived process for a host application (the Obsidian plugin): read one
+    /// JSON request per line on stdin, answer each with one JSON line on stdout, and exit
+    /// at end of input. The embedding model loads on the first request that needs it and
+    /// stays loaded. Requests: `{"id": 1, "op": "similar", "args": {"note": "a.md"}}`;
+    /// ops `status`, `similar`, `similar_explain`, `search`, `neighbors`, `explain`,
+    /// `link` and `reindex`, whose `ok` payloads are what `--json` prints. Needs an
+    /// explicit vault, since `link` and `reindex` write.
+    Serve,
 }
 
 /// Which model to chat with, and where it lives — shared by `ask` and `chat`. Precedence
@@ -243,7 +257,7 @@ impl Cli {
     }
 
     /// The vault root for commands that **write** (`reindex`, `add`, `write`, `mv`, `rm`,
-    /// `link`): `positional` wins, then `-C`/`$B2_VAULT_PATH`; with none, error rather than
+    /// `link`, and `serve`, which runs two of them): `positional` wins, then `-C`/`$B2_VAULT_PATH`; with none, error rather than
     /// silently mutating the current directory, where a stale binary or mistyped var would
     /// otherwise leave a stray `.b2/`. The write-side counterpart to
     /// [`vault_or_cwd`](Self::vault_or_cwd).

@@ -1,51 +1,15 @@
 //! CLI tests: run the built `b2` binary against a temp copy of the golden vault and
 //! assert its output. They prove the wiring and output shape, not engine behavior.
 
+mod common;
+
+use common::{golden_vault, run, run_in, stderr, stdout};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// The golden note the graph assertions hang off (L1: a note is its path).
 const MEMORY_PATH: &str = "concepts/memory.md";
-
-/// A temp copy of the golden vault; keep the returned guard alive for the test.
-fn golden_vault() -> (tempfile::TempDir, PathBuf) {
-    let tmp = tempfile::TempDir::new().unwrap();
-    let root = tmp.path().join("vault");
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/golden-vault");
-    copy_dir(&src, &root);
-    (tmp, root)
-}
-
-fn copy_dir(src: &Path, dst: &Path) {
-    std::fs::create_dir_all(dst).unwrap();
-    for entry in std::fs::read_dir(src).unwrap() {
-        let entry = entry.unwrap();
-        let from = entry.path();
-        let to = dst.join(entry.file_name());
-        if from.is_dir() {
-            copy_dir(&from, &to);
-        } else {
-            std::fs::copy(&from, &to).unwrap();
-        }
-    }
-}
-
-/// Run `b2 <args...>` under the fake embedder, so CI never runs the real model.
-fn run(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_b2"))
-        .env("B2_EMBEDDER", "fake")
-        .args(args)
-        .output()
-        .expect("b2 binary runs")
-}
-
-/// Run `b2 -C <vault> <args...>`.
-fn run_in(vault: &Path, args: &[&str]) -> Output {
-    let mut full = vec!["-C", vault.to_str().unwrap()];
-    full.extend_from_slice(args);
-    run(&full)
-}
 
 /// Run `b2 <args...>` with `B2_VAULT_PATH` set and no `-C`.
 fn run_with_vault_env(vault: &Path, args: &[&str]) -> Output {
@@ -78,13 +42,6 @@ fn run_in_stdin(vault: &Path, args: &[&str], input: &str) -> Output {
         .write_all(input.as_bytes())
         .expect("write to child stdin");
     child.wait_with_output().expect("b2 binary runs")
-}
-
-fn stdout(o: &Output) -> String {
-    String::from_utf8(o.stdout.clone()).unwrap()
-}
-fn stderr(o: &Output) -> String {
-    String::from_utf8(o.stderr.clone()).unwrap()
 }
 
 /// The rows of a `search --json` payload, an object since GH #202 (it also carries D2's

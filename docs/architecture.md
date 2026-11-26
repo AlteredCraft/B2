@@ -24,6 +24,13 @@ true.
 | `b2-cli` | The `b2` binary. Parse args, inject the embedder and chat provider, make one `Vault` call, print text or `--json`. |
 | `b2-desktop` | The Tauri host. Each command is deserialize, one `Vault` call, serialize, reusing the CLI's `--json` view types as the IPC contract. The frontend is `ui/` (Vite, vanilla TypeScript, CodeMirror 6). |
 
+`b2 serve` is the CLI as a long-running process, for a host that calls it many times (the
+Obsidian plugin). It reads JSON requests line by line on stdin and makes one façade call per
+request, replying on stdout with the same view the `--json` command prints. It is a blocking
+loop with no threads (ADR-0011). Each request opens the vault fresh, as the other adapters
+do, so a deleted and rebuilt index is picked up at once. Only the embedding model is kept,
+loaded by the first request that embeds.
+
 Dependencies point one way, from the adapters to the core (E3). Engine modules other than
 `vault.rs` are called directly only by tests. The models reach the core through two traits
 it defines, `Embedder` and `LlmProvider`, so the engine and its tests run on deterministic

@@ -6,6 +6,7 @@ use crate::cancel::{cancel_flow, install_cancel_on_sigint};
 use crate::emit;
 use crate::error::CliError;
 use crate::wiring::open_vault;
+use b2_core::vault::Vault;
 use b2_embed::{provision, EmbedConfig};
 use serde::Serialize;
 use std::fs::{File, OpenOptions};
@@ -46,17 +47,8 @@ pub fn cmd_reindex(
         let vault = open_vault(root, false)?;
         return emit(cli.json, &vault.plan_reindex(force)?, print_reindex_plan);
     }
-    // Single-in-flight, taken before the slow model load. An advisory lock, not a PID
-    // file: the OS frees it when the holder exits, however it exits.
-    let lock = open_reindex_lock(root)?;
-    match lock.try_lock() {
-        Ok(()) => {}
-        Err(std::fs::TryLockError::WouldBlock) => return Err(CliError::ReindexRunning),
-        Err(std::fs::TryLockError::Error(e)) => return Err(CliError::Io(e)),
-    }
-    // Stamp our pid for `--cancel` and `b2 status` (GH #55). Best-effort: a failed write
-    // costs the cancel affordance, not the reindex.
-    let _ = record_reindex_pid(&lock);
+    // Taken before the slow model load.
+    let _lock = take_reindex_lock(root)?;
     let vault = open_vault(root, true)?;
     // Only after the model load: until then nothing is written, so the default SIGINT
     // is safe.
@@ -133,17 +125,9 @@ fn print_reindex_report(report: &b2_core::vault::ReindexReport) {
 }
 
 pub fn cmd_status(cli: &Cli) -> Result<(), CliError> {
-    // A model-free read (GH #26): embedding coverage, and whether a reindex is running.
+    // A model-free read (GH #26).
     let root = cli.vault_or_cwd();
-    let vault = open_vault(root, false)?;
-    let status = vault.embed_status()?;
-    let holder = reindex_holder(root);
-    let view = StatusView {
-        embedded: status.embedded,
-        total: status.total,
-        reindex_running: holder.is_some(),
-        reindex_pid: holder.and_then(|h| h.pid),
-    };
+    let view = status_view(&open_vault(root, false)?, root)?;
     emit(cli.json, &view, |status| {
         if status.total == 0 {
             println!("No notes indexed yet. Run `b2 reindex` to build the index.");
@@ -178,10 +162,23 @@ pub fn cmd_status(cli: &Cli) -> Result<(), CliError> {
     })
 }
 
+/// `b2 status`'s view of the vault at `root`: embedding coverage, and whether a reindex is
+/// running.
+pub fn status_view(vault: &Vault, root: &Path) -> Result<StatusView, CliError> {
+    let status = vault.embed_status()?;
+    let holder = reindex_holder(root);
+    Ok(StatusView {
+        embedded: status.embedded,
+        total: status.total,
+        reindex_running: holder.is_some(),
+        reindex_pid: holder.and_then(|h| h.pid),
+    })
+}
+
 /// `b2 status`: embedding coverage, and whether a reindex holds the lock. The `--json`
 /// keys are a contract agents read (`tests/cli.rs` pins them).
 #[derive(Debug, Serialize)]
-struct StatusView {
+pub struct StatusView {
     embedded: usize,
     total: usize,
     reindex_running: bool,
@@ -200,6 +197,22 @@ struct CancelView {
 /// `<vault>/.b2/reindex.lock`, the single-in-flight advisory lock.
 fn reindex_lock_path(root: &Path) -> PathBuf {
     root.join(".b2").join("reindex.lock")
+}
+
+/// Take the single-in-flight reindex lock on the vault at `root`, held until the returned
+/// file drops. An advisory lock, not a PID file: the OS frees it when the holder exits,
+/// however it exits.
+pub fn take_reindex_lock(root: &Path) -> Result<File, CliError> {
+    let lock = open_reindex_lock(root)?;
+    match lock.try_lock() {
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => return Err(CliError::ReindexRunning),
+        Err(std::fs::TryLockError::Error(e)) => return Err(CliError::Io(e)),
+    }
+    // Stamp our pid for `--cancel` and `b2 status` (GH #55). Best-effort: a failed write
+    // costs the cancel affordance, not the reindex.
+    let _ = record_reindex_pid(&lock);
+    Ok(lock)
 }
 
 /// Open or create the reindex lock file, creating `.b2/` so the lock precedes the index.

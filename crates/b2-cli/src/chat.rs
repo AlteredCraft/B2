@@ -2,7 +2,7 @@
 //! they share.
 
 use crate::args::{Cli, LlmArgs};
-use crate::cancel::{cancel_flow, install_cancel_on_sigint, while_answering};
+use crate::cancel::{cancel_flow, install_cancel_on_sigint, while_busy};
 use crate::error::{user_message, CliError};
 use crate::wiring::{open_llm, open_vault};
 use b2_core::llm::{ChatTurn, LlmProvider};
@@ -86,8 +86,7 @@ pub fn cmd_chat(cli: &Cli, llm_args: &LlmArgs) -> Result<(), CliError> {
         if matches!(question, "/exit" | "/quit") {
             break;
         }
-        let turn =
-            while_answering(|| ask_streamed(&vault, llm.as_ref(), question, &history, cli.json));
+        let turn = while_busy(|| ask_streamed(&vault, llm.as_ref(), question, &history, cli.json));
         match turn {
             Ok(answer) => {
                 // A cancelled answer is kept too: a follow-up refers to what was shown.

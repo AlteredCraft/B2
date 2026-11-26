@@ -8,7 +8,9 @@ use crate::{emit, print_json};
 use b2_core::resource::{doc_kind, DocKind};
 use b2_core::vault::{
     ExplainView, ResourceExplainView, SearchEvidenceView, SimilarExplainView, SimilarStanding,
+    Vault,
 };
+use serde::Serialize;
 
 pub fn cmd_neighbors(cli: &Cli, note: &str) -> Result<(), CliError> {
     // A pure graph query: no model needed.
@@ -39,15 +41,27 @@ pub fn cmd_neighbors(cli: &Cli, note: &str) -> Result<(), CliError> {
 pub fn cmd_explain(cli: &Cli, note: &str) -> Result<(), CliError> {
     // A pure graph read: no model needed.
     let vault = open_vault(cli.vault_or_cwd(), false)?;
-    // Dispatch by the argument's shape (§9b #8).
-    if doc_kind(note) == DocKind::Resource {
-        return emit(
-            cli.json,
-            &vault.explain_resource(note)?,
-            print_resource_card,
-        );
+    match explain_view(&vault, note)? {
+        Explained::Resource(view) => emit(cli.json, &view, print_resource_card),
+        Explained::Note(view) => emit(cli.json, &view, print_explanation),
     }
-    emit(cli.json, &vault.explain(note)?, print_explanation)
+}
+
+/// What `explain` shows: a note's connections, or a resource's fallback card.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum Explained {
+    Note(ExplainView),
+    Resource(ResourceExplainView),
+}
+
+/// `explain` on `target`, dispatched by the argument's shape (§9b #8).
+pub fn explain_view(vault: &Vault, target: &str) -> Result<Explained, CliError> {
+    Ok(if doc_kind(target) == DocKind::Resource {
+        Explained::Resource(vault.explain_resource(target)?)
+    } else {
+        Explained::Note(vault.explain(target)?)
+    })
 }
 
 /// `explain` on a resource, for a human: the fallback card's metadata and backlinks.

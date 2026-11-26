@@ -7,7 +7,7 @@ use crate::discovery::AnchorDetail;
 use crate::evidence::ServedRow;
 use crate::fold::{fold_json, score_fold, FoldBench};
 use crate::gate::FLOOR_DENSE_MATE_MRR;
-use crate::instrument::{timed_embed, SharedEmbedder};
+use crate::instrument::timed_embed;
 use crate::labels::SimilarSet;
 use crate::metrics::{paths_match, rank_str_at, Agg};
 use crate::report::{unix_secs, RunId};
@@ -15,6 +15,7 @@ use crate::tail::{dense_tail_json, print_dense_tail};
 use crate::{K, SIM_K};
 use b2_core::embed::Embedder;
 use b2_core::vault::Vault;
+use b2_embed::SharedEmbedder;
 use std::path::Path;
 
 /// Score the dense fixture in its own vault: per-mate ranks against `similar-dense.json`,

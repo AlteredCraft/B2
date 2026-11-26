@@ -49,6 +49,7 @@ use b2_core::db::FtsTokenizer;
 use b2_core::embed::Embedder;
 use b2_core::vault::{chunk_candidate_pool, note_candidate_pool, Vault};
 use b2_embed::EmbedConfig;
+use b2_embed::SharedEmbedder;
 use common::{
     append_result, git_short_sha, has_flag, load_or_provision, reject_unknown_flags, ScratchVault,
 };
@@ -56,7 +57,7 @@ use dense::{dense_row, print_dense_report, score_dense};
 use discovery::{score_floor_z, score_similar};
 use evidence::{bake_off, print_search_bakeoff, print_search_evidence, score_search_evidence};
 use fold::{print_fold_bench, score_fold};
-use instrument::{check_batch_matches_single, timed_embed, warn_if_pool_blind, SharedEmbedder};
+use instrument::{check_batch_matches_single, timed_embed, warn_if_pool_blind};
 use labels::{lint_labels, Labelled, QuerySet, SimilarSet};
 use report::{print_default_report, result_row, Calibration, RowInputs, RunId};
 use retrieval::{score_pass, Retrieval};

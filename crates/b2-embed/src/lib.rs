@@ -8,10 +8,12 @@
 mod config;
 mod model;
 mod provision;
+mod shared;
 
 pub use config::{EmbedConfig, ModelChoice, ModelInfo, Source, AVAILABLE_MODELS, DEFAULT_MODEL};
 pub use model::{active_device_label, LocalEmbedder};
 pub use provision::{provision, ProvisionReport};
+pub use shared::SharedEmbedder;
 
 /// `B2_EMBEDDER=fake` forces the deterministic fake embedder everywhere.
 pub const ENV_EMBEDDER: &str = "B2_EMBEDDER";
