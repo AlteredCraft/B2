@@ -1,21 +1,18 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
-import { type App, Plugin, PluginSettingTab, Setting, type TFile, FileSystemAdapter, setTooltip } from "obsidian";
+import { FileSystemAdapter, Plugin, type TFile, setTooltip } from "obsidian";
 
 import { binaryCandidates, resolveBinary, runStatus, type Status } from "./b2.ts";
+import { ReindexRunner } from "./b2index.ts";
 import { CARD_COMMANDS, panelSettings, settle, statusLine, type Result } from "./panel.ts";
+import { B2SettingTab, DEFAULTS, loadSettings, type Notices, type Settings } from "./settings.ts";
 import { type PanelHost, SimilarView, VIEW_TYPE } from "./similarview.ts";
 
-interface Settings {
-  binaryPath: string;
-  limit: number;
-}
-
-const DEFAULTS: Settings = { binaryPath: "", limit: 10 };
-
 export default class B2SimilarPlugin extends Plugin {
-  settings: Settings = DEFAULTS;
+  settings: Settings = { ...DEFAULTS };
+  settingNotices: Notices = {};
+  reindex = new ReindexRunner();
   private statusEl: HTMLElement | null = null;
   private statusRequest = 0;
 
@@ -29,11 +26,13 @@ export default class B2SimilarPlugin extends Plugin {
   };
 
   async onload(): Promise<void> {
-    this.settings = { ...DEFAULTS, ...(await this.loadData()) };
+    const loaded = loadSettings(await this.loadData());
+    this.settings = loaded.settings;
+    this.settingNotices = loaded.notices;
 
     this.registerView(VIEW_TYPE, (leaf) => new SimilarView(leaf, this.host));
     this.registerHoverLinkSource(VIEW_TYPE, { display: "B2", defaultMod: true });
-    this.addSettingTab(new SettingsTab(this.app, this));
+    this.addSettingTab(new B2SettingTab(this.app, this));
     this.addRibbonIcon("git-compare", "B2: similar notes", () => void this.reveal());
     this.addCommand({
       id: "open",
@@ -61,6 +60,10 @@ export default class B2SimilarPlugin extends Plugin {
         if (this.host.settings().followActiveNote) this.refresh(file);
       }),
     );
+  }
+
+  onunload(): void {
+    this.reindex.stop();
   }
 
   async saveSettings(): Promise<void> {
@@ -121,42 +124,5 @@ export default class B2SimilarPlugin extends Plugin {
     if (!view) return;
     this.app.workspace.setActiveLeaf(view.leaf, { focus: true });
     view.focusList();
-  }
-}
-
-class SettingsTab extends PluginSettingTab {
-  constructor(
-    app: App,
-    private plugin: B2SimilarPlugin,
-  ) {
-    super(app, plugin);
-  }
-
-  display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
-
-    new Setting(containerEl)
-      .setName("Path to the b2 command")
-      .setDesc("Leave empty to look in ~/bin, ~/.cargo/bin, and the Homebrew folders.")
-      .addText((text) =>
-        text.setValue(this.plugin.settings.binaryPath).onChange(async (value) => {
-          this.plugin.settings.binaryPath = value;
-          await this.plugin.saveSettings();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("How many similar notes to show")
-      .addSlider((slider) =>
-        slider
-          .setLimits(1, 30, 1)
-          .setValue(this.plugin.settings.limit)
-          .setDynamicTooltip()
-          .onChange(async (value) => {
-            this.plugin.settings.limit = value;
-            await this.plugin.saveSettings();
-          }),
-      );
   }
 }

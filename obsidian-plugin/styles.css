@@ -257,3 +257,11 @@
   color: var(--text-muted);
   font-weight: var(--font-normal);
 }
+
+.b2-settings-notice {
+  color: var(--text-warning);
+}
+
+.b2-settings-error {
+  color: var(--text-error);
+}
