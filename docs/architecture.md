@@ -138,6 +138,14 @@ that I haven't linked?" from stored vectors alone: no model call, no network.
 5. Rank, attach a z-score when the list can be graded (at least `STATS_MIN_POPULATION`
    candidates, a real model, non-zero spread), and cut to `limit`.
 
+Each card (`SimilarView`) carries that passage twice: `evidence`, flattened to one line,
+and `passage`, the stored chunk verbatim for an adapter that renders Markdown. It is served
+whole, not capped: the chunker keeps prose near its target, and only a code fence or table
+it refuses to split runs longer, which a cut would break as well. Beside it are
+`passage_heading_path` and `passage_byte_range`, the chunk's stored `char_start..char_end`,
+which are UTF-8 byte offsets into the note body (frontmatter excluded) as of the last index,
+so an adapter can open the note at the passage. Each card costs one chunk read.
+
 The list is always served (D1). The z only paints the strength band, and an ungraded list
 says so. `explain_similar` (`b2 similar --explain`, the app's **Explain**) reads one
 candidate's place in the same computation, so it can't disagree with the list.

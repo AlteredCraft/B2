@@ -940,13 +940,38 @@ pub fn chunk_hit(conn: &Connection, chunk_id: i64) -> Result<Option<ChunkHit>> {
         .optional()?)
 }
 
-/// A chunk's text (None if the chunk id is unknown) — a similar card's evidence passage.
-pub fn chunk_text(conn: &Connection, chunk_id: i64) -> Result<Option<String>> {
+/// A stored chunk with where it sits in its note: a similar card's evidence passage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredPassage {
+    pub text: String,
+    pub heading_path: Option<String>,
+    /// Byte offsets into the note body, as the chunker cut it ([`crate::chunk::Chunk`]).
+    pub char_start: usize,
+    pub char_end: usize,
+}
+
+/// [`StoredPassage`] for `chunk_id`, `None` if the chunk id is unknown.
+pub fn chunk_passage(conn: &Connection, chunk_id: i64) -> Result<Option<StoredPassage>> {
     Ok(conn
-        .query_row("SELECT text FROM chunks WHERE id = ?1", [chunk_id], |r| {
-            r.get(0)
-        })
+        .query_row(
+            "SELECT text, heading_path, char_start, char_end FROM chunks WHERE id = ?1",
+            [chunk_id],
+            |r| {
+                Ok(StoredPassage {
+                    text: r.get(0)?,
+                    heading_path: r.get(1)?,
+                    char_start: get_offset(r, 2)?,
+                    char_end: get_offset(r, 3)?,
+                })
+            },
+        )
         .optional()?)
+}
+
+/// A stored byte offset: written from a `usize`, so a negative one is a corrupt row.
+fn get_offset(r: &rusqlite::Row<'_>, idx: usize) -> rusqlite::Result<usize> {
+    let v: i64 = r.get(idx)?;
+    usize::try_from(v).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(idx, v))
 }
 
 /// A chunk's heading breadcrumb and text (None if the chunk id is unknown).

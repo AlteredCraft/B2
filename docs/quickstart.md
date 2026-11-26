@@ -70,7 +70,23 @@ stored vectors, so there is no model call and no network.
 ```console
 $ b2 similar notes/spaced-repetition
 0.7132 cramming (notes/cramming.md)
-   Massed practice yields only short-term recall.
+   Massed practice yields only short-term recall. - Spacing beats it.
+```
+
+With `--json` each card also carries the matching passage verbatim and where it sits in
+the note (UTF-8 byte offsets into the body, frontmatter excluded):
+
+```json
+{
+  "path": "notes/cramming.md",
+  "title": "cramming",
+  "score": 0.7132,
+  "evidence": "Massed practice yields only short-term recall. - Spacing beats it.",
+  "passage": "Massed practice yields only short-term recall.\n\n- Spacing beats it.",
+  "passage_heading_path": "Effects",
+  "passage_byte_range": { "start": 412, "end": 479 },
+  "z": 1.84
+}
 ```
 
 The list is always the ranked nearest. Similarity is relative to your vault, so B2 ranks

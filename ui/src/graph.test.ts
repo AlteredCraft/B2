@@ -45,7 +45,16 @@ function neighbor(over: Partial<NeighborView>): NeighborView {
 }
 
 function ghost(over: Partial<SimilarView>): SimilarView {
-  return { path: "notes/g.md", title: "g", score: 0.5, evidence: "", ...over };
+  return {
+    path: "notes/g.md",
+    title: "g",
+    score: 0.5,
+    evidence: "",
+    passage: "",
+    passage_heading_path: null,
+    passage_byte_range: null,
+    ...over,
+  };
 }
 
 function input(over: Partial<GraphInput>): GraphInput {

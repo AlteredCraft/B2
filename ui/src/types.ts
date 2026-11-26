@@ -236,10 +236,23 @@ export interface SimilarView {
   path: string;
   title: string | null;
   score: number;
+  /** The evidence chunk flattened to one line. */
   evidence: string;
+  /** The same chunk verbatim, line breaks intact; empty if it vanished mid-read. */
+  passage: string;
+  passage_heading_path: string | null;
+  /** UTF-8 byte offsets into the note body (frontmatter excluded), as of the last index;
+   *  `null` if the chunk vanished. Not JS string indices. */
+  passage_byte_range: BodyRange | null;
   /** Stage-2 best-passage z against the anchor's candidates, for a strength band (GH #192);
    *  gates nothing (GH #197). Absent when ungraded (fake space, tiny pool, no spread). */
   z?: number;
+}
+
+/** A `start..end` span of a note body in UTF-8 bytes (GH #232). */
+export interface BodyRange {
+  start: number;
+  end: number;
 }
 
 /** One passage as stored in the index. */

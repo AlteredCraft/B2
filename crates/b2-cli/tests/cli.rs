@@ -887,6 +887,27 @@ fn similar_lists_candidates_json_and_human() {
     );
 }
 
+/// The card carries its passage verbatim and where it sits, for an adapter that renders
+/// Markdown and opens the note there (GH #232).
+#[test]
+fn similar_json_carries_the_passage_and_its_place_in_the_note() {
+    let (_g, root) = discovery_vault();
+    let s = similar(&root, "alpha.md");
+    let beta = s.iter().find(|c| c["path"] == "beta.md").unwrap();
+    let text = "A short note about beta.";
+    assert_eq!(beta["evidence"], text);
+    assert_eq!(beta["passage"], text);
+    assert!(
+        beta.get("passage_heading_path").is_some_and(Value::is_null),
+        "present and null before any heading: {beta}"
+    );
+    assert_eq!(
+        beta["passage_byte_range"],
+        serde_json::json!({ "start": 0, "end": text.len() }),
+        "byte offsets into the body, frontmatter excluded"
+    );
+}
+
 #[test]
 fn similar_excludes_already_linked() {
     let (_g, root) = discovery_vault();

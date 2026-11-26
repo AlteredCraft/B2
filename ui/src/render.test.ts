@@ -77,7 +77,16 @@ function neighbor(over: Partial<NeighborView> = {}): NeighborView {
 }
 
 function ghost(over: Partial<SimilarView> = {}): SimilarView {
-  return { path: "notes/ghost.md", title: "ghost", score: 0.42, evidence: "", ...over };
+  return {
+    path: "notes/ghost.md",
+    title: "ghost",
+    score: 0.42,
+    evidence: "",
+    passage: "",
+    passage_heading_path: null,
+    passage_byte_range: null,
+    ...over,
+  };
 }
 
 function resourceLink(over: Partial<ResourceLink> = {}): ResourceLink {

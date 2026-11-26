@@ -700,14 +700,21 @@ impl Vault {
         let mut out = Vec::new();
         for c in discover::candidates(&self.conn, &anchor, limit, grade)? {
             let title = db::note_title(&self.conn, &c.note_path)?;
-            let evidence = db::chunk_text(&self.conn, c.evidence_chunk_id)?
-                .map(|t| snippet(&t))
-                .unwrap_or_default();
+            let stored = db::chunk_passage(&self.conn, c.evidence_chunk_id)?;
+            let passage_byte_range = stored.as_ref().map(|p| BodyRange {
+                start: p.char_start,
+                end: p.char_end,
+            });
+            let (passage, passage_heading_path) =
+                stored.map(|p| (p.text, p.heading_path)).unwrap_or_default();
             out.push(SimilarView {
                 path: c.note_path,
                 title,
                 score: c.score,
-                evidence,
+                evidence: snippet(&passage),
+                passage,
+                passage_heading_path,
+                passage_byte_range,
                 z: c.z,
             });
         }
