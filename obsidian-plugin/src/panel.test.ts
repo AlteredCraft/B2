@@ -234,16 +234,16 @@ test("the ungraded notice shows only when there are candidates and none carries 
 
 test("an empty Similar list says why it is empty", () => {
   assert.match(similarEmptyText(null), /stored vectors/);
-  assert.match(similarEmptyText({ embedded: 0, total: 9, reindexRunning: false }), /No notes are embedded/);
-  assert.match(similarEmptyText({ embedded: 0, total: 9, reindexRunning: true }), /reindex is running/);
-  assert.match(similarEmptyText({ embedded: 9, total: 9, reindexRunning: false }), /stored vectors/);
+  assert.match(similarEmptyText({ embedded: 0, total: 9, reindexRunning: false, reindexPid: null }), /No notes are embedded/);
+  assert.match(similarEmptyText({ embedded: 0, total: 9, reindexRunning: true, reindexPid: null }), /reindex is running/);
+  assert.match(similarEmptyText({ embedded: 9, total: 9, reindexRunning: false, reindexPid: null }), /stored vectors/);
 });
 
 test("the status line reads coverage as embedded over total", () => {
-  assert.equal(statusLine({ embedded: 941, total: 941, reindexRunning: false }).text, "B2 941/941");
-  assert.match(statusLine({ embedded: 941, total: 941, reindexRunning: false }).tooltip, /All 941 notes/);
-  assert.match(statusLine({ embedded: 900, total: 941, reindexRunning: false }).tooltip, /900 of 941/);
-  assert.match(statusLine({ embedded: 0, total: 941, reindexRunning: false }).tooltip, /No notes are embedded/);
-  assert.equal(statusLine({ embedded: 0, total: 0, reindexRunning: false }).text, "B2 not indexed");
-  assert.equal(statusLine({ embedded: 3, total: 9, reindexRunning: true }).text, "B2 indexing 3/9");
+  assert.equal(statusLine({ embedded: 941, total: 941, reindexRunning: false, reindexPid: null }).text, "B2 941/941");
+  assert.match(statusLine({ embedded: 941, total: 941, reindexRunning: false, reindexPid: null }).tooltip, /All 941 notes/);
+  assert.match(statusLine({ embedded: 900, total: 941, reindexRunning: false, reindexPid: null }).tooltip, /900 of 941/);
+  assert.match(statusLine({ embedded: 0, total: 941, reindexRunning: false, reindexPid: null }).tooltip, /No notes are embedded/);
+  assert.equal(statusLine({ embedded: 0, total: 0, reindexRunning: false, reindexPid: null }).text, "B2 not indexed");
+  assert.equal(statusLine({ embedded: 3, total: 9, reindexRunning: true, reindexPid: null }).text, "B2 indexing 3/9");
 });

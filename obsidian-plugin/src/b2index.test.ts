@@ -11,11 +11,10 @@ import {
   checkBinary,
   describeStatus,
   parseReindexReport,
-  parseStatus,
   reindexArgs,
   reindexResultLine,
-  runStatus,
 } from "./b2index.ts";
+import { parseStatus, runStatus } from "./b2.ts";
 
 const BIN = process.env.B2_BIN ?? "b2";
 const ENV = { ...process.env, B2_EMBEDDER: "fake" };

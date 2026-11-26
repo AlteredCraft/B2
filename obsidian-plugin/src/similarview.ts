@@ -601,7 +601,7 @@ export class SimilarView extends ItemView {
     menu.showAtPosition({ x: rect.left, y: rect.bottom });
   }
 
-  /** `b2 link` writes the source note on disk, outside Obsidian's editor (ADR-0024). */
+  /** `b2 link` writes the source note on disk, outside Obsidian's editor. */
   private async link(card: SimilarCard, verb: LinkVerb): Promise<void> {
     const file = this.file;
     const adapter = this.app.vault.adapter;

@@ -109,7 +109,7 @@ test("parseExplain rejects a shape it does not know", () => {
 
 test("parseStatus reads coverage and whether a reindex is running", () => {
   const out = '{"embedded": 3, "total": 4, "reindex_running": true, "reindex_pid": 12}';
-  assert.deepEqual(parseStatus(out), { embedded: 3, total: 4, reindexRunning: true });
+  assert.deepEqual(parseStatus(out), { embedded: 3, total: 4, reindexRunning: true, reindexPid: 12 });
   assert.throws(() => parseStatus('{"embedded": "3"}'), B2Error);
 });
 
@@ -192,7 +192,7 @@ test("the real b2 binary serves similar, explain, status and link in the shapes 
     ]);
     assert.deepEqual(explained.unresolved, [{ target: "Missing", relation: "references", origin: "inline" }]);
 
-    assert.deepEqual(await runStatus(bin, vault, env), { embedded: 5, total: 5, reindexRunning: false });
+    assert.deepEqual(await runStatus(bin, vault, env), { embedded: 5, total: 5, reindexRunning: false, reindexPid: null });
 
     const linked = await runLink(bin, vault, "tea.md", "water.md", "supports", env);
     assert.equal(linked.created, true);

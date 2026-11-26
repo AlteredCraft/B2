@@ -6,14 +6,12 @@ import { homedir } from "node:os";
 
 import { type App, type ButtonComponent, FileSystemAdapter, type Plugin, PluginSettingTab, Setting } from "obsidian";
 
-import { binaryCandidates, resolveBinary } from "./b2.ts";
+import { binaryCandidates, resolveBinary, runStatus, type Status } from "./b2.ts";
 import {
-  type IndexStatus,
   type ReindexRunner,
   cancelReindex,
   checkBinary,
   describeStatus,
-  runStatus,
 } from "./b2index.ts";
 import {
   DEFAULTS,
@@ -46,7 +44,7 @@ export class B2SettingTab extends PluginSettingTab {
   private pollTimer: number | null = null;
   // Bumped on every display and hide, so a status answer for a closed page is dropped.
   private generation = 0;
-  private status: IndexStatus | null = null;
+  private status: Status | null = null;
 
   constructor(
     app: App,
@@ -226,7 +224,7 @@ export class B2SettingTab extends PluginSettingTab {
         return;
       }
       const generation = this.generation;
-      let status: IndexStatus;
+      let status: Status;
       try {
         status = await runStatus(this.bin(), root);
       } catch (e) {

@@ -40,6 +40,8 @@ export interface Status {
   embedded: number;
   total: number;
   reindexRunning: boolean;
+  /** The running reindex's process, when b2 has recorded one. */
+  reindexPid: number | null;
 }
 
 export interface LinkReport {
@@ -50,7 +52,7 @@ export interface LinkReport {
   created: boolean;
 }
 
-/** The verbs `b2 link` writes (ADR-0024). */
+/** The verbs `b2 link` writes (ADR-0010). */
 export const LINK_VERBS = ["references", "supports", "contradicts"] as const;
 export type LinkVerb = (typeof LINK_VERBS)[number];
 
@@ -158,7 +160,12 @@ export function parseStatus(stdout: string): Status {
   ) {
     throw unreadable();
   }
-  return { embedded: view.embedded, total: view.total, reindexRunning: view.reindex_running };
+  return {
+    embedded: view.embedded,
+    total: view.total,
+    reindexRunning: view.reindex_running,
+    reindexPid: typeof view.reindex_pid === "number" ? view.reindex_pid : null,
+  };
 }
 
 export function parseLink(stdout: string): LinkReport {

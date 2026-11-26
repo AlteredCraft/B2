@@ -7,7 +7,7 @@
 .DEFAULT_GOAL := help
 
 .PHONY: help doctor install uninstall ui-install build fmt ui-build ui-dev icons \
-	app app-cpu app-build check ci no-tokio test test-ui check-app audit \
+	app app-cpu app-build check ci no-tokio test test-ui test-plugin plugin-build check-app audit \
 	coverage coverage-html coverage-lcov coverage-all coverage-app \
 	init eval eval-sweep eval-stemmer stability stability-bless calibrate eval-metal \
 	compare-device eval-chat
@@ -130,6 +130,17 @@ test: ## Fast, deterministic, model-free engine suite (b2-core only) — the bul
 
 test-ui: ui-install ## The frontend's pure-logic suite (node's own test runner over ui/src/**/*.test.ts).
 	npm --prefix ui test
+
+# Not part of `ci` yet: the plugin suite drives the real `b2` binary, so it builds it first
+# and points the tests at that build rather than whatever `b2` is on PATH.
+test-plugin: ## The Obsidian plugin's suite, against this checkout's `b2` (fake embedder).
+	cargo build -p b2-cli
+	npm --prefix obsidian-plugin install
+	B2_BIN=$(CURDIR)/target/debug/b2 B2_EMBEDDER=fake npm --prefix obsidian-plugin test
+
+plugin-build: ## Typecheck and bundle the Obsidian plugin to obsidian-plugin/main.js.
+	npm --prefix obsidian-plugin install
+	npm --prefix obsidian-plugin run build
 
 check-app: ui-build ## Lint the desktop crate alone (needs ui/dist, so the frontend builds first) — the heavy half of `check`.
 	cargo clippy -p b2-desktop -- -D warnings

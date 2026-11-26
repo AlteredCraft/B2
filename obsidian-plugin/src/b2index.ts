@@ -3,33 +3,9 @@
 
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 
-import { B2Error, type B2ErrorKind, classifyFailure } from "./b2.ts";
+import { B2Error, type B2ErrorKind, classifyFailure, type Status } from "./b2.ts";
 
 const UNREADABLE = "B2 returned something this plugin could not read.";
-
-export interface IndexStatus {
-  embedded: number;
-  total: number;
-  reindexRunning: boolean;
-  reindexPid: number | null;
-}
-
-export function parseStatus(stdout: string): IndexStatus {
-  const row = parseObject(stdout);
-  if (
-    typeof row.embedded !== "number" ||
-    typeof row.total !== "number" ||
-    typeof row.reindex_running !== "boolean"
-  ) {
-    throw new B2Error("unreadable", UNREADABLE);
-  }
-  return {
-    embedded: row.embedded,
-    total: row.total,
-    reindexRunning: row.reindex_running,
-    reindexPid: typeof row.reindex_pid === "number" ? row.reindex_pid : null,
-  };
-}
 
 export interface StatusLines {
   coverage: string;
@@ -41,7 +17,7 @@ function notes(n: number): string {
   return `${n} note${n === 1 ? "" : "s"}`;
 }
 
-export function describeStatus(s: IndexStatus): StatusLines {
+export function describeStatus(s: Status): StatusLines {
   const running = s.reindexRunning ? "A reindex is running." : null;
   if (s.total === 0) {
     return {
@@ -167,15 +143,6 @@ export async function checkBinary(bin: string, env: NodeJS.ProcessEnv = process.
   const line = out.trim().split("\n")[0];
   if (!line) throw new B2Error("failed", "The b2 command did not report a version.");
   return line;
-}
-
-export async function runStatus(
-  bin: string,
-  vaultRoot: string,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<IndexStatus> {
-  const out = await run(bin, ["-C", vaultRoot, "status", "--json"], env, 10_000, "B2 could not read the index status.");
-  return parseStatus(out);
 }
 
 /** Ask the reindex running on this vault, whoever started it, to stop after its current batch. */
