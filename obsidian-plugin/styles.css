@@ -1,0 +1,46 @@
+.b2-similar-heading {
+  font-weight: var(--font-semibold);
+  margin-bottom: var(--size-4-2);
+}
+
+.b2-similar-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.b2-similar-error {
+  color: var(--text-error);
+}
+
+.b2-similar-card {
+  padding: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.b2-similar-card:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.b2-similar-title {
+  font-weight: var(--font-medium);
+}
+
+.b2-similar-folder {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.b2-similar-evidence {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-top: var(--size-2-2);
+  max-height: calc(var(--line-height-normal) * 4em);
+  overflow: hidden;
+}
+
+.b2-similar-evidence > * {
+  margin: 0;
+}

@@ -1,0 +1,9 @@
+{
+  "id": "b2-similar",
+  "name": "B2 Similar",
+  "version": "0.0.1",
+  "minAppVersion": "1.5.0",
+  "description": "Shows the notes most similar to the open note that it does not link yet, from the local B2 index.",
+  "author": "AlteredCraft",
+  "isDesktopOnly": true
+}
