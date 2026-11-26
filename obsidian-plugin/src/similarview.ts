@@ -221,7 +221,7 @@ export class SimilarView extends ItemView {
     const path = rowPath(row);
     switch (command.kind) {
       case "open":
-        if (path) this.open(path, command.newTab ? "tab" : false);
+        if (path) this.openNote(path, command.newTab ? "tab" : false);
         break;
       case "link":
         if (row.kind === "similar") void this.link(row.card, command.verb);
@@ -371,7 +371,7 @@ export class SimilarView extends ItemView {
     el.addEventListener("click", (evt) => {
       if (evt.target instanceof Element && evt.target.closest(".b2-control, a")) return;
       this.select(row.key);
-      if (path) this.open(path, Keymap.isModEvent(evt));
+      if (path) this.openNote(path, Keymap.isModEvent(evt));
     });
     el.addEventListener("contextmenu", (evt) => {
       const menu = this.cardMenu(row);
@@ -496,7 +496,7 @@ export class SimilarView extends ItemView {
       evt.preventDefault();
       const path = rowPath(row);
       if (row.kind === "section") this.setCollapsed(row.section, !row.collapsed);
-      else if (evt.key === "Enter" && path) this.open(path, Keymap.isModEvent(evt));
+      else if (evt.key === "Enter" && path) this.openNote(path, Keymap.isModEvent(evt));
       else if (evt.key === " ") this.togglePassage(row.key);
       return;
     }
@@ -534,7 +534,7 @@ export class SimilarView extends ItemView {
 
   // --- actions ------------------------------------------------------------------------
 
-  private open(path: string, newLeaf: PaneType | boolean): void {
+  private openNote(path: string, newLeaf: PaneType | boolean): void {
     void this.app.workspace.openLinkText(path, this.file?.path ?? "", newLeaf);
   }
 
@@ -561,8 +561,8 @@ export class SimilarView extends ItemView {
     if (!path) return null;
     const menu = new Menu();
     if (can.open) {
-      menu.addItem((item) => item.setTitle("Open").setIcon("file").onClick(() => this.open(path, false)));
-      menu.addItem((item) => item.setTitle("Open in new tab").setIcon("file-plus").onClick(() => this.open(path, "tab")));
+      menu.addItem((item) => item.setTitle("Open").setIcon("file").onClick(() => this.openNote(path, false)));
+      menu.addItem((item) => item.setTitle("Open in new tab").setIcon("file-plus").onClick(() => this.openNote(path, "tab")));
     }
     if (can.link && row.kind === "similar") {
       menu.addSeparator();
