@@ -1,46 +1,259 @@
-.b2-similar-heading {
-  font-weight: var(--font-semibold);
-  margin-bottom: var(--size-4-2);
-}
+/* The B2 panel. Obsidian's own variables only, so it follows the theme, light or dark. */
 
-.b2-similar-note {
-  color: var(--text-muted);
+.b2-panel {
+  padding: var(--size-4-2) var(--size-4-2) var(--size-4-8);
   font-size: var(--font-ui-small);
 }
 
-.b2-similar-error {
+.b2-panel.is-refreshing .b2-rows {
+  opacity: 0.6;
+  transition: opacity 150ms ease-in 150ms;
+}
+
+.b2-panel-message.mod-error,
+.b2-section-message.mod-error {
   color: var(--text-error);
 }
 
-.b2-similar-card {
-  padding: var(--size-4-2);
-  margin-bottom: var(--size-4-2);
-  border: 1px solid var(--background-modifier-border);
+.b2-rows .b2-row:focus {
+  outline: none;
+}
+
+.b2-rows .b2-row:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+/* Section heads reuse Obsidian's tree row; the chevron turns as the native panes' do. */
+.b2-section + .b2-section {
+  margin-top: var(--size-4-3);
+}
+
+.b2-section-head .collapse-icon svg {
+  transition: transform 100ms ease-in-out;
+}
+
+.b2-section-head.is-collapsed .collapse-icon svg {
+  transform: rotate(calc(var(--direction, 1) * -90deg));
+}
+
+.b2-section-head .tree-item-inner {
+  font-weight: var(--font-semibold);
+}
+
+.b2-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+  padding-top: var(--size-2-1);
+}
+
+.b2-section-message {
+  color: var(--text-muted);
+  padding: var(--size-2-2) var(--size-4-2);
+}
+
+.b2-notice {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: flex-start;
+  margin: 0 var(--size-2-2) var(--size-2-2);
+  padding: var(--size-2-3) var(--size-4-2);
+  border-inline-start: 2px solid var(--interactive-accent);
   border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.b2-similar-card:hover {
   background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-tight);
 }
 
-.b2-similar-title {
+.b2-notice-icon {
+  color: var(--text-accent);
+  display: flex;
+  flex-shrink: 0;
+}
+
+.b2-notice-icon svg,
+.b2-edge-icon svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+/* --- cards ------------------------------------------------------------------------- */
+
+.b2-card {
+  padding: var(--size-2-3) var(--size-4-2);
+  border-radius: var(--radius-s);
+  color: var(--nav-item-color);
+  cursor: var(--cursor);
+}
+
+.b2-card:hover {
+  background-color: var(--nav-item-background-hover);
+  color: var(--nav-item-color-hover);
+}
+
+.b2-card.is-selected {
+  background-color: var(--nav-item-background-active);
+  color: var(--nav-item-color-active);
+}
+
+.b2-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  min-width: 0;
+}
+
+.b2-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: var(--font-medium);
 }
 
-.b2-similar-folder {
+.b2-card-folder {
   color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.b2-band {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+/* The figure shows on the selected card, so the keyboard gets the number as well. */
+.b2-sigma {
+  display: none;
+  margin-inline-start: var(--size-2-2);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.b2-card.is-selected .b2-sigma {
+  display: inline;
+}
+
+.b2-card-actions {
+  display: none;
+  flex-shrink: 0;
+  gap: var(--size-2-1);
+}
+
+.b2-card:hover .b2-card-actions,
+.b2-card.is-selected .b2-card-actions,
+.b2-card:focus-within .b2-card-actions {
+  display: flex;
+}
+
+.b2-card-actions .clickable-icon {
+  padding: var(--size-2-1);
+}
+
+.b2-card-actions .clickable-icon svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+/* --- the passage, rendered by Obsidian, set in the panel's smaller type -------------- */
+
+.b2-passage {
+  margin-top: var(--size-2-3);
+  padding: var(--size-2-3) var(--size-4-2);
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.b2-passage.is-clamped {
+  max-height: calc(var(--line-height-normal) * 5em);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent);
+  mask-image: linear-gradient(to bottom, black 70%, transparent);
+}
+
+.b2-passage > :first-child {
+  margin-top: 0;
+}
+
+.b2-passage > :last-child {
+  margin-bottom: 0;
+}
+
+.b2-passage p,
+.b2-passage ul,
+.b2-passage ol,
+.b2-passage blockquote,
+.b2-passage pre {
+  margin: 0 0 var(--size-2-3);
+}
+
+.b2-passage h1,
+.b2-passage h2,
+.b2-passage h3,
+.b2-passage h4,
+.b2-passage h5,
+.b2-passage h6 {
+  margin: 0 0 var(--size-2-2);
+  font-size: 1em;
+  line-height: inherit;
+  color: var(--text-normal);
+}
+
+.b2-passage ul,
+.b2-passage ol {
+  padding-inline-start: var(--size-4-5);
+}
+
+.b2-passage pre,
+.b2-passage code {
   font-size: var(--font-ui-smaller);
 }
 
-.b2-similar-evidence {
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  margin-top: var(--size-2-2);
-  max-height: calc(var(--line-height-normal) * 4em);
-  overflow: hidden;
+.b2-passage img {
+  display: none;
 }
 
-.b2-similar-evidence > * {
-  margin: 0;
+.b2-passage-toggle {
+  margin-top: var(--size-2-2);
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  cursor: var(--cursor-link);
+}
+
+.b2-passage-toggle:hover {
+  text-decoration: underline;
+}
+
+/* --- connections -------------------------------------------------------------------- */
+
+.b2-edge-icon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+
+.b2-verb {
+  flex-shrink: 0;
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+}
+
+.b2-unresolved .b2-edge-icon {
+  color: var(--text-warning);
+}
+
+.b2-unresolved .b2-card-title {
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
 }
