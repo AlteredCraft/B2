@@ -39,6 +39,11 @@ The build-out is done. The work now is using B2 every day and fixing what that s
   ([docs/evals.md](docs/evals.md)), never by intuition.
 - If a request would pull B2 away from the two ideas above (a proprietary format, an
   unbidden write, an AI step with no seam), say so before building it.
+- **In progress since 2026-11-26: B2 is moving from its own desktop app to an Obsidian
+  plugin over the same engine.** The plan, what is built and what is next are in
+  [docs/proposals/2026-11-26-obsidian-plugin-port.md](docs/proposals/2026-11-26-obsidian-plugin-port.md).
+  The plugin's own rules are in [obsidian-plugin/CLAUDE.md](obsidian-plugin/CLAUDE.md). Ask
+  before adding a new surface to `b2-desktop` or `ui/`: it probably belongs in the plugin.
 
 ## The docs
 
