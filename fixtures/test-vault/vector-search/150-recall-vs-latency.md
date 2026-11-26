@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Recall vs Latency"
-b2_relations:
-  - "elaborates [[vector-search/030-approximate-nearest-neighbors]] — see also"
+elaborates:
+  - "[[vector-search/030-approximate-nearest-neighbors]]"
 ---
 
 # Recall vs Latency

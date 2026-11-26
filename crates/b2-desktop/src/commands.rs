@@ -348,12 +348,9 @@ pub fn link(
     src: String,
     dst: String,
     relation: String,
-    explanation: Option<String>,
 ) -> Result<LinkReport, CmdError> {
     // Re-projects the source note, so it needs the real model.
-    semantic_op(state.inner(), |v| {
-        v.link(&src, &dst, &relation, explanation.as_deref())
-    })
+    semantic_op(state.inner(), |v| v.link(&src, &dst, &relation))
 }
 
 /// The projection pass, the fast model-free half of a reindex: once it returns, the tree

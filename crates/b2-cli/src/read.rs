@@ -25,12 +25,7 @@ pub fn cmd_neighbors(cli: &Cli, note: &str) -> Result<(), CliError> {
         for n in neighbors {
             let arrow = arrow(&n.direction);
             let name = display_name(n.title.as_deref(), &n.path);
-            let explanation = n
-                .explanation
-                .as_deref()
-                .map(|e| format!(" — {e}"))
-                .unwrap_or_default();
-            println!("{arrow} {}  {name} ({}){explanation}", n.label, n.path);
+            println!("{arrow} {}  {name} ({})", n.label, n.path);
         }
         for u in &unresolved {
             println!(
@@ -87,9 +82,6 @@ fn print_explanation(view: &ExplainView) {
                 "  {arrow} {}  {target} ({})  [{}]",
                 c.label, c.path, c.origin
             );
-            if let Some(why) = &c.explanation {
-                println!("      why: {why}");
-            }
         }
         // An orphan is surfaced, never acted on.
         if !view.connections.iter().any(|c| c.direction == "inbound") {
@@ -106,9 +98,6 @@ fn print_explanation(view: &ExplainView) {
             );
             decorate(&mut line, r.embed, r.caption.as_deref());
             println!("{line}");
-            if let Some(why) = &r.explanation {
-                println!("      why: {why}");
-            }
         }
     }
     // Shown as broken rather than dropped (GH #12).
@@ -119,9 +108,6 @@ fn print_explanation(view: &ExplainView) {
                 "  ⚠ {}  [[{}]]  (no matching note or file)  [{}]",
                 u.relation, u.target, u.origin
             );
-            if let Some(why) = &u.explanation {
-                println!("      why: {why}");
-            }
         }
     }
 }

@@ -86,7 +86,7 @@ struct NoteSpec {
     paras: Vec<String>,
     /// Body wikilinks: (target note index (mod n), aliased?).
     links: Vec<(usize, bool)>,
-    /// Frontmatter `b2_relations:` entries: (target note index (mod n), verb index).
+    /// Typed frontmatter links: (target note index (mod n), verb index).
     rels: Vec<(usize, usize)>,
     /// Markdown-form resource links: target resource index (mod r).
     res_links: Vec<usize>,
@@ -225,10 +225,16 @@ fn render_note(
             (target != own_path).then(|| (VERBS[v % VERBS.len()], sans_md(target)))
         })
         .collect();
-    if !rel_targets.is_empty() {
-        fm.push("b2_relations:".to_string());
-        for (verb, target) in rel_targets {
-            fm.push(format!("  - \"{verb} [[{target}]] — property vault\""));
+    // One list per verb: a repeated key is not valid YAML.
+    for verb in VERBS {
+        let targets: Vec<&str> = rel_targets
+            .iter()
+            .filter(|(v, _)| v == verb)
+            .map(|(_, target)| *target)
+            .collect();
+        if !targets.is_empty() {
+            fm.push(format!("{verb}:"));
+            fm.extend(targets.iter().map(|t| format!("  - \"[[{t}]]\"")));
         }
     }
 
@@ -432,10 +438,10 @@ fn dump(root: &Path) -> Vec<String> {
         (
             "edge",
             "SELECT id, src_path, ifnull(dst_path,''), ifnull(dst_resource_path,''),
-                    dst_path_raw, type, origin, ifnull(explanation,''),
+                    dst_path_raw, type, origin,
                     CAST(embed AS TEXT), ifnull(caption,''), CAST(occurrence_index AS TEXT)
              FROM edges ORDER BY id",
-            11,
+            10,
         ),
         (
             "res",

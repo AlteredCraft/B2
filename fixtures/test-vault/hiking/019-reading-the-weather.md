@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Reading the Weather"
-b2_relations:
-  - "elaborates [[hiking/139-blister-prevention]] — see also"
+elaborates:
+  - "[[hiking/139-blister-prevention]]"
 ---
 
 # Reading the Weather

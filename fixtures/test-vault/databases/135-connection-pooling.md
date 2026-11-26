@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Connection Pooling"
-b2_relations:
-  - "refutes [[databases/005-sqlite-as-a-library]] — see also"
+refutes:
+  - "[[databases/005-sqlite-as-a-library]]"
 ---
 
 # Connection Pooling

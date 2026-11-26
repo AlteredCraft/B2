@@ -10,22 +10,14 @@ use common::{golden_vault_copy, ingest_golden, MEMORY_PATH, SRS_PATH};
 use rusqlite::Connection;
 use std::fs;
 
-/// `(src_path, dst_path, dst_path_raw, type, origin, occ, explanation)`; id is derived
+/// `(src_path, dst_path, dst_path_raw, type, origin, occ)`; id is derived
 /// from the rest, so it is excluded.
-type EdgeTuple = (
-    String,
-    Option<String>,
-    String,
-    String,
-    String,
-    i64,
-    Option<String>,
-);
+type EdgeTuple = (String, Option<String>, String, String, String, i64);
 
 fn edge_snapshot(conn: &Connection) -> Vec<EdgeTuple> {
     let mut stmt = conn
         .prepare(
-            "SELECT src_path, dst_path, dst_path_raw, type, origin, occurrence_index, explanation
+            "SELECT src_path, dst_path, dst_path_raw, type, origin, occurrence_index
              FROM edges
              ORDER BY src_path, type, dst_path_raw, occurrence_index",
         )
@@ -38,7 +30,6 @@ fn edge_snapshot(conn: &Connection) -> Vec<EdgeTuple> {
             r.get::<_, String>(3)?,
             r.get::<_, String>(4)?,
             r.get::<_, i64>(5)?,
-            r.get::<_, Option<String>>(6)?,
         ))
     })
     .unwrap()
@@ -63,9 +54,8 @@ fn golden_graph_has_inline_references_and_frontmatter_supports() {
                 "references".to_string(),
                 "inline".to_string(),
                 0,
-                None,
             ),
-            // A `b2_relations:` entry with explanation (data-model.md).
+            // A link under the `supports:` key (data-model.md).
             (
                 SRS_PATH.to_string(),
                 Some(MEMORY_PATH.to_string()),
@@ -73,7 +63,6 @@ fn golden_graph_has_inline_references_and_frontmatter_supports() {
                 "supports".to_string(),
                 "frontmatter".to_string(),
                 0,
-                Some("applies the forgetting curve".to_string()),
             ),
         ]
     );

@@ -38,7 +38,6 @@ function neighbor(over: Partial<NeighborView>): NeighborView {
     relation: "references",
     direction: "outbound",
     label: "references",
-    explanation: null,
     origin: "inline",
     created: null,
     ...over,
@@ -174,13 +173,11 @@ check("resource and dangling targets are distinct node kinds, never hidden", () 
     origin: "inline",
     caption: "a diagram",
     embed: true,
-    explanation: null,
   };
   const dangling: UnresolvedLink = {
     target: "Ebbinghaus",
     relation: "references",
     origin: "inline",
-    explanation: null,
   };
   const s = buildScene(input({ resources: [resource], unresolved: [dangling] }));
   const res = s.nodes.find((n) => n.kind === "resource");

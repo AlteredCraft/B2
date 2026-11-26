@@ -358,14 +358,7 @@ impl Vault {
         }
         Ok(rows
             .iter()
-            .map(|n| {
-                let why = n
-                    .explanation
-                    .as_deref()
-                    .map(|e| format!(" — {e}"))
-                    .unwrap_or_default();
-                format!("{} {} ({}){why}", n.label, n.path, n.direction)
-            })
+            .map(|n| format!("{} {} ({})", n.label, n.path, n.direction))
             .collect::<Vec<_>>()
             .join("\n"))
     }

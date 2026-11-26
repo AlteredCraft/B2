@@ -70,7 +70,6 @@ function neighbor(over: Partial<NeighborView> = {}): NeighborView {
     relation: "supports",
     direction: "outbound",
     label: "supports",
-    explanation: null,
     origin: "inline",
     created: null,
     ...over,
@@ -90,7 +89,6 @@ function resourceLink(over: Partial<ResourceLink> = {}): ResourceLink {
     origin: "inline",
     caption: null,
     embed: false,
-    explanation: null,
     ...over,
   };
 }
@@ -99,7 +97,6 @@ const dangling = (target: string): UnresolvedLink => ({
   target,
   relation: "references",
   origin: "inline",
-  explanation: null,
 });
 
 const hit = (path: string): EvidencedResult => ({

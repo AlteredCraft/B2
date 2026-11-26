@@ -42,7 +42,7 @@ b2.sqlite
 ├── embeddings(text_hash PK, vector)       created at embed time
 ├── note_centroids(note_path PK, centroid) created at embed time
 └── edges(id, src_path, dst_path, dst_resource_path, dst_path_raw,
-          type, origin, explanation, caption, embed, occurrence_index)
+          type, origin, caption, embed, occurrence_index)
 ```
 
 The DDL is in `db.rs`. What matters about the shape:

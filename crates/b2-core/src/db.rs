@@ -27,8 +27,8 @@ use std::time::Duration;
 ///
 /// 3: plain vector tables (M4). 4: `resources`. 5: `porter unicode61` FTS (GH #157).
 /// 6: path-keyed, content-addressed `embeddings` (GH #170). 7: unread columns and
-/// `note_aliases` dropped.
-pub const SCHEMA_VERSION: i64 = 7;
+/// `note_aliases` dropped. 8: `edges.explanation` dropped.
+pub const SCHEMA_VERSION: i64 = 8;
 
 /// Statements at or over this take the slow-query WARN path (`B2_SLOW_QUERY_MS`
 /// overrides; see [`slow_query_threshold`]).
@@ -365,7 +365,6 @@ fn apply_schema(conn: &Connection) -> Result<()> {
            dst_path_raw      TEXT NOT NULL,
            type              TEXT NOT NULL,
            origin            TEXT NOT NULL CHECK (origin IN ('inline','frontmatter')),
-           explanation       TEXT,
            embed             INTEGER NOT NULL DEFAULT 0,
            caption           TEXT,
            occurrence_index  INTEGER NOT NULL DEFAULT 0,
@@ -620,14 +619,13 @@ pub struct ResourceEdgeRow {
     pub origin: String,
     pub caption: Option<String>,
     pub embed: bool,
-    pub explanation: Option<String>,
 }
 
 /// Every edge from a note to a resource, so `explain` shows file links alongside note
 /// and dangling targets (GH #22). Ordered.
 pub fn outbound_resource_edges(conn: &Connection, note_path: &str) -> Result<Vec<ResourceEdgeRow>> {
     let mut stmt = conn.prepare(
-        "SELECT e.dst_resource_path, r.class, e.type, e.origin, e.caption, e.embed, e.explanation
+        "SELECT e.dst_resource_path, r.class, e.type, e.origin, e.caption, e.embed
          FROM edges e JOIN resources r ON r.path = e.dst_resource_path
          WHERE e.src_path = ?1 AND e.dst_resource_path IS NOT NULL
          ORDER BY e.dst_resource_path, e.type, e.occurrence_index",
@@ -640,7 +638,6 @@ pub fn outbound_resource_edges(conn: &Connection, note_path: &str) -> Result<Vec
             origin: r.get(3)?,
             caption: r.get(4)?,
             embed: r.get::<_, i64>(5)? != 0,
-            explanation: r.get(6)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -1252,7 +1249,6 @@ pub struct EdgeRow {
     pub dst_path_raw: String,
     pub r#type: String,
     pub origin: String,
-    pub explanation: Option<String>,
     /// An embed form (`![alt](…)` / `![[…]]`): display only, not a verb.
     pub embed: bool,
     /// The authored alt/link/alias text.
@@ -1267,8 +1263,8 @@ pub fn replace_authored_edges(conn: &Connection, src_path: &str, edges: &[EdgeRo
         conn.execute(
             "INSERT INTO edges
                (id, src_path, dst_path, dst_resource_path, dst_path_raw, type, origin,
-                explanation, embed, caption, occurrence_index)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                embed, caption, occurrence_index)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 e.id,
                 e.src_path,
@@ -1277,7 +1273,6 @@ pub fn replace_authored_edges(conn: &Connection, src_path: &str, edges: &[EdgeRo
                 e.dst_path_raw,
                 e.r#type,
                 e.origin,
-                e.explanation,
                 e.embed,
                 e.caption,
                 e.occurrence_index,

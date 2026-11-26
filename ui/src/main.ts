@@ -1014,10 +1014,8 @@ let overlayShowing: OverlayKind = null;
 let overlayReturn: (() => void) | null = null;
 
 /** Move focus into the overlay that just opened. */
-function focusIntoOverlay(kind: OverlayKind): void {
-  // The link modal opens on its explanation field; Settings on its selected tab.
-  const preferred = kind === "link" ? document.getElementById("link-explanation") : null;
-  (preferred ?? overlayFocusables()[0])?.focus();
+function focusIntoOverlay(): void {
+  overlayFocusables()[0]?.focus();
 }
 
 /** Called at the end of every `render()`; acts only on open/close edges, so a repaint
@@ -1033,7 +1031,7 @@ function syncOverlayFocus(): void {
     // Not when the menu just opened an inline tree input (Rename, New note).
     if (!state.treeCreate && !state.treeRename) back?.();
   } else {
-    focusIntoOverlay(overlay);
+    focusIntoOverlay();
   }
 }
 
@@ -1157,7 +1155,7 @@ async function saveFmEdit(): Promise<void> {
 }
 
 // After a save: leave edit mode, re-read from disk (revision, metadata, readability), then
-// refresh discovery, since `b2_relations:` may have changed.
+// refresh discovery, since the typed links may have changed.
 async function finishFmSave(path: string): Promise<void> {
   state.fmEditing = false;
   try {
@@ -2186,9 +2184,6 @@ async function commitLink(): Promise<void> {
   const relation =
     (document.getElementById("link-relation") as HTMLSelectElement | null)?.value ??
     state.linkRelation;
-  const explanationRaw =
-    (document.getElementById("link-explanation") as HTMLInputElement | null)?.value ?? "";
-  const explanation = explanationRaw.trim() || null;
 
   state.loading = true;
   render();
@@ -2196,7 +2191,7 @@ async function commitLink(): Promise<void> {
     // Mid-edit: flush first, then chain the post-link revision, or the next autosave
     // would conflict with our own link write.
     if (state.editing) await saveNow();
-    const report = await api.link(src.path, target.path, relation, explanation);
+    const report = await api.link(src.path, target.path, relation);
     if (state.editing && !state.editConflict && state.current?.path === src.path) {
       // Not under the conflict bar: a fresh revision would let a save clobber the edit.
       const fresh = await api.readNote(src.path);

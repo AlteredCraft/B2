@@ -84,17 +84,17 @@ A connection exists once you write it. There are two kinds:
 - **A typed link**, written into the source note's frontmatter by `b2 link`:
 
 ```console
-$ b2 link notes/spaced-repetition notes/cramming --type contradicts --explanation "massed vs. spaced practice"
+$ b2 link notes/spaced-repetition notes/cramming --type contradicts
 ```
 
 ```yaml
-b2_relations:
-  - "contradicts [[notes/cramming.md]] — massed vs. spaced practice"
+contradicts:
+  - "[[notes/cramming]]"
 ```
 
 `--type` is `references` (the default), `supports` or `contradicts`. To undo a link, delete
 its line. `b2 neighbors <note>` lists a note's links in both directions. `b2 explain <note>`
-adds where each came from and its why, and flags orphans and links that resolve to nothing.
+adds where each came from, and flags orphans and links that resolve to nothing.
 
 ## Ask
 
@@ -175,7 +175,7 @@ and they never decide what appears.
 | `b2 search <query>` | Hybrid search. `--limit N`; `--exclude <path>` (repeatable) drops notes already seen, for agent loops. |
 | `b2 similar <note>` | The nearest notes not yet linked. `--limit N`, `--explain <other>`. |
 | `b2 why <note> <candidate>` | The chat model's cited explanation of one suggestion. |
-| `b2 link <src> <dst>` | Write a typed link into the source's frontmatter. `--type`, `--explanation`. |
+| `b2 link <src> <dst>` | Write a typed link into the source's frontmatter. `--type`. |
 | `b2 neighbors <note>` | A note's links, in and out. |
 | `b2 explain <note>` | Every connection with its origin and why. Flags orphans and unresolved links. |
 | `b2 add <path>` | Create a note (`--content`, `--title`) and index it. |

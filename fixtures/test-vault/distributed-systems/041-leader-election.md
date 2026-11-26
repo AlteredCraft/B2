@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Leader Election"
-b2_relations:
-  - "derived-from [[distributed-systems/071-consensus-under-partition]] — see also"
+derived-from:
+  - "[[distributed-systems/071-consensus-under-partition]]"
 ---
 
 # Leader Election

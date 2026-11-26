@@ -194,12 +194,8 @@ export const api = {
   explain: (note: string): Promise<ExplainView> => invoke("explain", { note }),
 
   /** Commit a typed connection `src --relation--> dst` into src's frontmatter. */
-  link: (
-    src: string,
-    dst: string,
-    relation: string,
-    explanation: string | null,
-  ): Promise<LinkReport> => invoke("link", { src, dst, relation, explanation }),
+  link: (src: string, dst: string, relation: string): Promise<LinkReport> =>
+    invoke("link", { src, dst, relation }),
 
   /**
    * Reindex phase 1: the model-free projection (docs/architecture.md). Once it resolves the

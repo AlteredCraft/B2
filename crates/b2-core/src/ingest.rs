@@ -65,7 +65,7 @@ pub(crate) fn unix_mtime(meta: &fs::Metadata) -> Option<i64> {
 /// needing a vector.
 struct ProjectedNote {
     body: String,
-    relations: Vec<String>,
+    relations: Vec<crate::note::Relation>,
     pending: Vec<(String, String)>,
 }
 
@@ -262,21 +262,21 @@ fn embed_pending(
 }
 
 /// Derive and project a note's authored edges: body links (`origin=inline`, untyped
-/// `references`) plus frontmatter `b2_relations:` (`origin=frontmatter`, the typed home).
-/// On overlap the frontmatter entry wins, since only it can carry an explanation
-/// (ADR-0010). Occurrence is counted per `(target, type)` over the kept set.
+/// `references`) plus the links under each verb's frontmatter key (`origin=frontmatter`,
+/// the typed home). On overlap the frontmatter entry is the one kept (G2). Occurrence is
+/// counted per `(target, type)` over the kept set.
 fn project_edges(
     conn: &Connection,
     src_path: &str,
     body: &str,
-    relations: &[String],
+    relations: &[crate::note::Relation],
 ) -> Result<()> {
     let mut staged: Vec<(crate::link::ParsedLink, &'static str)> = Vec::new();
     for link in crate::link::parse_links(body) {
         staged.push((link, "inline"));
     }
-    for spec in relations {
-        if let Some(link) = crate::link::parse_relation(spec) {
+    for relation in relations {
+        if let Some(link) = crate::link::parse_relation(&relation.verb, &relation.entry) {
             staged.push((link, "frontmatter"));
         }
     }
@@ -303,7 +303,7 @@ fn project_edges(
     for (link, origin, dst_path, dst_resource_path, target_key) in resolved {
         let key = (target_key.clone(), link.edge_type.clone());
         if origin == "inline" && fm_keys.contains(&key) {
-            continue; // frontmatter wins — it alone can carry the explanation
+            continue;
         }
         let occurrence_index = *occ.get(&key).unwrap_or(&0);
         occ.insert(key, occurrence_index + 1);
@@ -316,7 +316,6 @@ fn project_edges(
             dst_path_raw: link.target_path.clone(),
             r#type: link.edge_type.clone(),
             origin: origin.to_string(),
-            explanation: link.explanation.clone(),
             embed: link.embed,
             caption: link.caption.clone(),
             occurrence_index,

@@ -69,14 +69,27 @@ What follows:
 *Invariants G1 to G6.*
 
 Typed relations need a home that survives B2 being deleted, without turning prose into a
-markup dialect. So body links stay plain, and a verb and its explanation live only in
-frontmatter `b2_relations:`.
+markup dialect. So body links stay plain, and a verb lives only in frontmatter.
+
+A typed link is a link listed under a frontmatter key, and the key is the verb:
+`supports: ["[[path]]"]`. Until 2026-11 it was a string in one namespaced key,
+`b2_relations: ["supports [[path]] — why"]`. That was a small grammar B2 had to
+pattern-match: an entry that failed to match yielded no edge and no warning, any other tool
+had to reimplement the rules, and Obsidian showed the entry as plain text. With one key per
+verb, YAML carries the structure, B2 parses only the link, and the link is an ordinary
+Obsidian property.
+
+Two things were given up for that. There is no explanation on a link, because a second
+structure to hold one would bring the grammar back; the reason goes in the prose. And B2 no
+longer has a namespaced key that can never collide with mine: the guard is that an entry is
+read only when it is exactly one link, and that B2 writes only on `b2 link`. In exchange,
+links a vault already keeps under its own keys (`related:`) become edges, typed by the key.
 
 The core is three verbs because stance is the one thing similarity can't infer. The vectors
 already say two notes are related; whether one supports or contradicts the other is
 something only I know.
 
-Ruled out: an inbox of machine-proposed links with accept and reject state (it would make
+Ruled out: reading `b2_relations:` alongside the new shape (two grammars to keep), an inbox of machine-proposed links with accept and reject state (it would make
 the index authoritative for something), stored reciprocal links, and edge ids or provenance
 written into files.
 

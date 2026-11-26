@@ -15,9 +15,16 @@ pub struct NoteFields {
     pub created: Option<String>,
     pub updated: Option<String>,
     pub tags: Vec<String>,
-    /// Raw `b2_relations:` entries, the only home of typed edges. A generic
-    /// `relations:` key is another tool's and is not read (data-model.md).
-    pub relations: Vec<String>,
+    /// The typed links, in document order: every entry of any key that is exactly
+    /// one link, with the key as its verb. Ordinary metadata yields none.
+    pub relations: Vec<Relation>,
+}
+
+/// One link entry under a frontmatter key; the key is the relation verb.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Relation {
+    pub verb: String,
+    pub entry: String,
 }
 
 /// Byte spans of a frontmatter block within the raw text (fences excluded).
@@ -119,21 +126,21 @@ impl ParsedNote {
         self.reparse();
     }
 
-    /// Append a typed-link `spec` to `b2_relations:`, creating the list or block if absent.
-    /// Frontmatter only, never the body (data-model.md). Errors on a flow-style list rather
-    /// than risk corrupting it.
-    pub fn add_relation(&mut self, spec: &str) -> Result<()> {
-        let quoted = yaml_quote(spec);
+    /// Append the link `entry` to the list under `verb`'s key, creating the list or block
+    /// if absent. Frontmatter only, never the body (data-model.md). Errors on a value that
+    /// is not a block list rather than risk corrupting it.
+    pub fn add_relation(&mut self, verb: &str, entry: &str) -> Result<()> {
+        let quoted = yaml_quote(entry);
         match self.fm {
             None => {
                 self.raw
-                    .insert_str(0, &format!("---\nb2_relations:\n  - {quoted}\n---\n"));
+                    .insert_str(0, &format!("---\n{verb}:\n  - {quoted}\n---\n"));
             }
-            Some(fm) => match relations_insertion(&self.raw, &fm)? {
+            Some(fm) => match relations_insertion(&self.raw, &fm, verb)? {
                 Some((at, indent)) => self.raw.insert_str(at, &format!("{indent}- {quoted}\n")),
                 None => self
                     .raw
-                    .insert_str(fm.content_end, &format!("b2_relations:\n  - {quoted}\n")),
+                    .insert_str(fm.content_end, &format!("{verb}:\n  - {quoted}\n")),
             },
         }
         self.reparse();
@@ -200,7 +207,19 @@ fn extract_fields(yaml: &str) -> (NoteFields, bool) {
                 f.created = scalar_to_string(&doc["created"]);
                 f.updated = scalar_to_string(&doc["updated"]);
                 f.tags = string_list(&doc["tags"]);
-                f.relations = string_list(&doc["b2_relations"]);
+                f.relations = doc
+                    .as_hash()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|(key, value)| Some((key.as_str()?, value)))
+                    .flat_map(|(verb, value)| {
+                        string_or_list(value).into_iter().map(|entry| Relation {
+                            verb: verb.to_string(),
+                            entry,
+                        })
+                    })
+                    .filter(|r| crate::link::parse_relation(&r.verb, &r.entry).is_some())
+                    .collect();
             }
         }
     }
@@ -228,9 +247,19 @@ fn string_list(y: &Yaml) -> Vec<String> {
     }
 }
 
-/// Where to insert a new `b2_relations:` item: `Some((offset, indent))`, or `None` with no
-/// key. Errors on a flow-style value, which isn't safely appendable.
-fn relations_insertion(raw: &str, fm: &Frontmatter) -> Result<Option<(usize, String)>> {
+/// A list's strings, or a lone string as a list of one: Obsidian writes a list, a hand
+/// may write `supports: "[[x]]"`.
+fn string_or_list(y: &Yaml) -> Vec<String> {
+    match y.as_str() {
+        Some(s) => vec![s.to_string()],
+        None => string_list(y),
+    }
+}
+
+/// Where to insert a new item under the top-level `key`: `Some((offset, indent))`, or
+/// `None` with no such key. Errors on an inline value, which isn't safely appendable.
+fn relations_insertion(raw: &str, fm: &Frontmatter, key: &str) -> Result<Option<(usize, String)>> {
+    let key_line = format!("{key}:");
     let region = &raw[fm.content_start..fm.content_end];
     let mut pos = fm.content_start;
     let mut in_block = false;
@@ -243,13 +272,13 @@ fn relations_insertion(raw: &str, fm: &Frontmatter) -> Result<Option<(usize, Str
         let stripped = body.trim_start();
 
         if !in_block {
-            if body == "b2_relations:" {
+            if body == key_line {
                 in_block = true;
                 insert_at = Some(pos + len);
-            } else if !line.starts_with([' ', '\t']) && stripped.starts_with("b2_relations:") {
-                return Err(Error::Frontmatter(
-                    "a flow-style `b2_relations:` value cannot be appended in place".into(),
-                ));
+            } else if !line.starts_with([' ', '\t']) && stripped.starts_with(&key_line) {
+                return Err(Error::Frontmatter(format!(
+                    "an inline `{key}:` value cannot be appended in place; write it as a list"
+                )));
             }
         } else if stripped.starts_with('-') {
             indent = body[..body.len() - stripped.len()].to_string();
@@ -283,11 +312,11 @@ mod tests {
 
     #[test]
     fn frontmatter_returns_raw_yaml_verbatim_between_the_fences() {
-        let raw = "---\nb2id: 01ABC\ntitle: Foo\nb2_relations:\n  - references [[x]]\n---\nbody\n";
+        let raw = "---\nb2id: 01ABC\ntitle: Foo\nsupports:\n  - \"[[x]]\"\n---\nbody\n";
         let note = parse(raw);
         assert_eq!(
             note.frontmatter(),
-            Some("b2id: 01ABC\ntitle: Foo\nb2_relations:\n  - references [[x]]\n")
+            Some("b2id: 01ABC\ntitle: Foo\nsupports:\n  - \"[[x]]\"\n")
         );
         assert_eq!(note.body(), "body\n");
     }
@@ -304,6 +333,58 @@ mod tests {
             note.as_str(),
             "---\nb2id: 01JMEM0000000000000000000A\ntype: concept\n---\nRewritten.\n"
         );
+    }
+
+    fn relations_of(raw: &str) -> Vec<(String, String)> {
+        parse(raw)
+            .fields()
+            .relations
+            .iter()
+            .map(|r| (r.verb.clone(), r.entry.clone()))
+            .collect()
+    }
+
+    #[test]
+    fn relations_are_the_link_entries_of_any_key_in_document_order() {
+        let raw = "---\ntype: concept\ntags: [x]\ncontradicts: \"[[c]]\"\nsupports:\n  - \"[[a]]\"\n  - \"[[b|B]]\"\nrelated:\n  - \"[[d]]\"\n---\n";
+        assert_eq!(
+            relations_of(raw),
+            vec![
+                ("contradicts".to_string(), "[[c]]".to_string()),
+                ("supports".to_string(), "[[a]]".to_string()),
+                ("supports".to_string(), "[[b|B]]".to_string()),
+                ("related".to_string(), "[[d]]".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_entry_that_is_not_exactly_one_quoted_link_is_no_relation() {
+        // An unquoted `[[a]]` is a nested YAML list, as it is to Obsidian.
+        let raw = "---\ncreated: 2026-01-01\nsupports: [[a]]\nsource: \"Smith 2020, see [[c]]\"\nnested:\n  key: \"[[b]]\"\nb2_relations:\n  - \"supports [[a]] — why\"\n---\n";
+        assert_eq!(relations_of(raw), vec![]);
+    }
+
+    #[test]
+    fn add_relation_appends_under_its_verb_and_creates_what_is_missing() {
+        let mut note = parse("body\n");
+        note.add_relation("supports", "[[a]]").unwrap();
+        assert_eq!(note.as_str(), "---\nsupports:\n  - \"[[a]]\"\n---\nbody\n");
+
+        note.add_relation("supports", "[[b]]").unwrap();
+        note.add_relation("contradicts", "[[c]]").unwrap();
+        assert_eq!(
+            note.as_str(),
+            "---\nsupports:\n  - \"[[a]]\"\n  - \"[[b]]\"\ncontradicts:\n  - \"[[c]]\"\n---\nbody\n"
+        );
+    }
+
+    #[test]
+    fn add_relation_refuses_an_inline_value_and_leaves_the_note_alone() {
+        let raw = "---\nsupports: \"[[a]]\"\n---\nbody\n";
+        let mut note = parse(raw);
+        assert!(note.add_relation("supports", "[[b]]").is_err());
+        assert_eq!(note.as_str(), raw);
     }
 
     #[test]

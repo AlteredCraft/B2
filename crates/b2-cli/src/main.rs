@@ -76,8 +76,7 @@ fn dispatch(cli: &Cli) -> Result<(), CliError> {
             src,
             dst,
             edge_type,
-            explanation,
-        } => cmd_link(cli, src, dst, edge_type, explanation.as_deref()),
+        } => cmd_link(cli, src, dst, edge_type),
         Command::Ask { question, llm } => cmd_ask(cli, question, llm),
         Command::Why {
             note,

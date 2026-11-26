@@ -329,7 +329,6 @@ export interface NeighborView {
   relation: string;
   direction: string; // "outbound" | "inbound"
   label: string;
-  explanation: string | null;
   origin: string; // "inline" | "frontmatter"
   /** The other note's `created` date, resolved host-side (GH #22). */
   created: string | null;
@@ -346,7 +345,6 @@ export interface ResourceLink {
   origin: string; // "inline" | "frontmatter"
   caption: string | null;
   embed: boolean;
-  explanation: string | null;
 }
 
 /**
@@ -359,7 +357,6 @@ export interface UnresolvedLink {
   /** The relation verb (`references` for a bare link). */
   relation: string;
   origin: string; // "inline" | "frontmatter"
-  explanation: string | null;
 }
 
 /** `Vault::explain` — a note's identity, its typed edges, and its dangling links (GH #12). */

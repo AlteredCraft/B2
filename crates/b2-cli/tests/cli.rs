@@ -577,7 +577,7 @@ fn write_unknown_note_fails_cleanly() {
     assert!(!err.contains("panicked"), "no stack trace: {err}");
 }
 
-// --- explain: a note's connections with their why -----------------------------
+// --- explain: a note's connections ---------------------------------------------
 
 #[test]
 fn explain_shows_connections_human_and_json() {
@@ -588,8 +588,6 @@ fn explain_shows_connections_human_and_json() {
     let out = stdout(&human);
     assert!(out.contains("spaced-repetition"), "header: {out}");
     assert!(out.contains("supports"), "{out}");
-    assert!(out.contains("why:"), "the explanation is labelled: {out}");
-    assert!(out.contains("forgetting curve"), "{out}");
 
     let json = run_in(&root, &["--json", "explain", "notes/spaced-repetition"]);
     assert!(json.status.success(), "{}", stderr(&json));
@@ -600,7 +598,7 @@ fn explain_shows_connections_human_and_json() {
     let conns = v["connections"].as_array().expect("connections array");
     assert_eq!(conns.len(), 2);
     assert!(conns.iter().all(|c| c["direction"] == "outbound"));
-    // The bare body link and the typed `b2_relations:` entry.
+    // The bare body link and the typed frontmatter link.
     assert!(conns
         .iter()
         .any(|c| c["label"] == "references" && c["origin"] == "inline"));
@@ -1014,9 +1012,7 @@ fn similar_explain_unknown_note_fails_cleanly() {
 fn link_writes_frontmatter_and_shows_in_both_directions() {
     let (_g, root) = discovery_vault();
     let src = root.join("alpha.md");
-    assert!(!std::fs::read_to_string(&src)
-        .unwrap()
-        .contains("b2_relations:"));
+    assert!(!std::fs::read_to_string(&src).unwrap().contains("supports:"));
 
     let out = run_in(
         &root,
@@ -1027,10 +1023,9 @@ fn link_writes_frontmatter_and_shows_in_both_directions() {
 
     let body = std::fs::read_to_string(&src).unwrap();
     assert!(
-        body.contains("b2_relations:"),
-        "link must append to frontmatter: {body}"
+        body.contains("supports:\n  - \"[[beta]]\"\n"),
+        "link must append the link under the verb's key: {body}"
     );
-    assert!(body.contains("supports"), "the verb is written: {body}");
 
     let a = run_in(&root, &["--json", "neighbors", "alpha.md"]);
     let av: Value = serde_json::from_slice(&a.stdout).unwrap();

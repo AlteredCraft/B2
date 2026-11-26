@@ -32,7 +32,7 @@ that code comments and the other docs cite.
   edit B2 composes is the move repair: rewriting the path inside inbound links to a note it
   moved, aliases untouched.
 - **W3. The on-command writes are a closed list:**
-  - `b2 link` appends one `b2_relations:` entry to frontmatter.
+  - `b2 link` appends one link under the verb's key in frontmatter.
   - The move repair (W2).
   - The editor save and the frontmatter save: a byte-exact splice of bytes you wrote,
     guarded by a content-hash revision.
@@ -41,9 +41,11 @@ that code comments and the other docs cite.
 - **W4. B2 never deletes, moves or repairs your files on its own.** Orphans, dangling links
   and moves made outside B2 are surfaced, never silently fixed.
 - **W5. Round trips are lossless.** `parse → serialize → parse` is byte-identical outside
-  the one edit performed. Unknown frontmatter keys survive verbatim and in order. B2's only
-  key is `b2_relations`; a generic `relations:` or an old `b2id:` is an unknown key like any
-  other.
+  the one edit performed. Unknown frontmatter keys survive verbatim and in order. B2 owns no
+  key. It appends only under `references`, `supports` and `contradicts`, only a link, and
+  only on `b2 link`. A value of yours under any key is never rewritten, and is read as a
+  link only where an entry is exactly one link (G2). An old `b2_relations:` or `b2id:` is an
+  unknown key like any other.
 
 ## L. Identity and links
 
@@ -63,13 +65,14 @@ that code comments and the other docs cite.
   the Markdown. There is no status, no suggestion queue and no lifecycle. Committing a link
   means writing a line and re-projecting, never editing the index in place.
 - **G2. Two homes, frontmatter wins.** The edge set is the union of body links
-  (`origin=inline`, always untyped) and frontmatter `b2_relations:` entries
-  (`origin=frontmatter`, the only home of a verb and an explanation). The same
+  (`origin=inline`, always untyped) and frontmatter links (`origin=frontmatter`): an entry
+  that is exactly one link, under a key that is its verb, the only home of a verb. An entry
+  that is anything else is metadata and yields no edge. The same
   `(target, type)` in both keeps the frontmatter row. A different verb over a body-linked
   target coexists with it. Nothing is copied between homes or removed from a file.
 - **G3. A closed three-verb core plus a tolerated tail.** `references`, `supports` and
-  `contradicts` are the palette and what queries rely on. Any other verb is stored verbatim
-  and treated as opaque.
+  `contradicts` are the palette and what queries rely on. Any other key that holds links is stored verbatim
+  as the verb and treated as opaque.
 - **G4. Edges are directed and stored once.** Inverse labels are display-only. B2 never
   writes a reciprocal link into the target.
 - **G5. A link that resolves to nothing is a surfaced dangling edge, never a dropped one.**

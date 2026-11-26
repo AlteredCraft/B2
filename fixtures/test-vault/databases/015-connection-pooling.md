@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Connection Pooling"
-b2_relations:
-  - "refutes [[databases/175-query-planning]] — see also"
+refutes:
+  - "[[databases/175-query-planning]]"
 ---
 
 # Connection Pooling

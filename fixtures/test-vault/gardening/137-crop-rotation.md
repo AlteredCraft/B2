@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Crop Rotation"
-b2_relations:
-  - "references [[gardening/007-soil-ph]] — see also"
+references:
+  - "[[gardening/007-soil-ph]]"
 ---
 
 # Crop Rotation

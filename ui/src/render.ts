@@ -291,7 +291,7 @@ function noteBarHtml(state: AppState, note: NoteView): string {
       </div>`;
   } else if (open) {
     const warning = unreadable
-      ? `<p class="fm-warning">B2 can't read this frontmatter as YAML — its metadata and <code>b2_relations:</code> stay unprojected until it's fixed (the bytes are kept exactly as written).</p>`
+      ? `<p class="fm-warning">B2 can't read this frontmatter as YAML — its metadata and typed links stay unprojected until it's fixed (the bytes are kept exactly as written).</p>`
       : "";
     const peek = yaml
       ? `<pre class="frontmatter-block">${escapeHtml(yaml)}</pre>`
@@ -687,14 +687,10 @@ function connectionsSectionHtml(state: AppState, roving: string | null): string 
       const key = cardKey("connections", c.path);
       const rowKey = cardRowKey("connections", i, c.path);
       const folded = state.collapsedCards.has(key);
-      const why = c.explanation
-        ? `<div class="card-snip">${escapeHtml(c.explanation)}</div>`
-        : "";
       const body = folded
         ? ""
         : `<div class="card-body">
             <div class="card-path">${escapeHtml(c.title ?? c.path)}</div>
-            ${why}
           </div>`;
       return `<div class="card edge foldable${
         folded ? " is-collapsed" : ""
@@ -725,9 +721,6 @@ function unresolvedCardsHtml(state: AppState, roving: string | null): string {
   return state.unresolved
     .map((u, i) => {
       const key = cardRowKey("unresolved", i, u.target);
-      const why = u.explanation
-        ? `<div class="card-snip">${escapeHtml(u.explanation)}</div>`
-        : "";
       return `<div class="card edge broken" role="treeitem" aria-level="2"${sideTab(
         key,
         roving,
@@ -743,7 +736,6 @@ function unresolvedCardsHtml(state: AppState, roving: string | null): string {
             u.relation,
           )} <span class="edge-origin">${escapeHtml(u.origin)}</span></div>
           <div class="card-path">[[${escapeHtml(u.target)}]] · unresolved</div>
-          ${why}
         </div>`;
     })
     .join("");
@@ -862,9 +854,6 @@ export function modalHtml(state: AppState): string {
         </p>
         <label class="field">Relation
           <select id="link-relation">${opts}</select>
-        </label>
-        <label class="field">Explanation <span class="muted">(optional)</span>
-          <input id="link-explanation" type="text" placeholder="why they connect" />
         </label>
         <div class="modal-actions">
           <span class="modal-hint">⏎ commits · Esc cancels</span>

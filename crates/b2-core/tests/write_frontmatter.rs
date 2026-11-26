@@ -154,8 +154,7 @@ fn reprojects_edges_from_the_new_block_without_touching_vectors() {
 
     // Retype `supports` to `contradicts` by hand (GH #79).
     let note = vault.read(SRS_PATH).unwrap();
-    let new_fm =
-        "b2_relations:\n  - \"contradicts [[concepts/memory]] — retyped by hand\"\n".to_string();
+    let new_fm = "contradicts:\n  - \"[[concepts/memory]]\"\n".to_string();
     vault
         .write_frontmatter(SRS_PATH, &new_fm, &note.revision)
         .unwrap();

@@ -53,7 +53,10 @@ fn extracts_queryable_fields_without_disturbing_raw() {
     // The logical value; the YAML quotes stay in raw.
     assert_eq!(
         f.relations,
-        vec!["supports [[concepts/memory|Human memory]] — applies the forgetting curve"]
+        vec![b2_core::note::Relation {
+            verb: "supports".to_string(),
+            entry: "[[concepts/memory|Human memory]]".to_string(),
+        }]
     );
-    assert!(n.as_str().contains("  - \"supports [[concepts/memory|"));
+    assert!(n.as_str().contains("  - \"[[concepts/memory|"));
 }

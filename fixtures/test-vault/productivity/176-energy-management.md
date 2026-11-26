@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Energy Management"
-b2_relations:
-  - "supersedes [[productivity/156-timeboxing]] — see also"
+supersedes:
+  - "[[productivity/156-timeboxing]]"
 ---
 
 # Energy Management

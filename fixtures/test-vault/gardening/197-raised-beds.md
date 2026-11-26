@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Raised Beds"
-b2_relations:
-  - "elaborates [[gardening/097-companion-planting]] — see also"
+elaborates:
+  - "[[gardening/097-companion-planting]]"
 ---
 
 # Raised Beds

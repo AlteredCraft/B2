@@ -78,7 +78,6 @@ pub struct NeighborView {
     pub direction: String,
     /// Display label: the verb outbound, its inverse inbound (ADR-0010).
     pub label: String,
-    pub explanation: Option<String>,
     /// Edge origin: `"inline"` (a body link) or `"frontmatter"` (ADR-0010).
     pub origin: String,
     /// The other note's `created` date, resolved from the projection (GH #22).
@@ -98,7 +97,6 @@ pub struct ResourceLinkView {
     pub caption: Option<String>,
     /// Whether the link is an embed (`![…]` / `![[…]]`).
     pub embed: bool,
-    pub explanation: Option<String>,
 }
 
 /// One outbound link that resolves to no note or resource (a folder name, a typo),
@@ -109,7 +107,6 @@ pub struct UnresolvedLink {
     pub target: String,
     pub relation: String,
     pub origin: String,
-    pub explanation: Option<String>,
 }
 
 /// A note's full connection picture for `b2 explain`.

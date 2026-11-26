@@ -2,13 +2,12 @@
 //!
 //! The body carries no B2 syntax (ADR-0010): `[[path|alias]]`, `![[file|alias]]`,
 //! `[text](path)` and `![alt](path)` all yield untyped `references` edges. A typed edge
-//! (`<verb> [[path]] — explanation`) exists only in frontmatter `b2_relations:`
+//! exists only in frontmatter, as a link listed under a key named for its verb
 //! ([`parse_relation`], [`render_relation`]).
 //!
 //! Ingest and `mv.rs` both read links via [`link_spans`], so a move repairs exactly what
 //! ingest projected. The scan is per line. Known simplifications: links in code are not
-//! excluded; only `—`/`:` introduce an explanation; a Markdown link's text stops at the
-//! first `]` and its target at the first `)`.
+//! excluded; a Markdown link's text stops at the first `]` and its target at the first `)`.
 
 use std::ops::Range;
 
@@ -19,8 +18,6 @@ pub struct ParsedLink {
     pub edge_type: String,
     /// The target as written (`dst_path_raw`); a `#fragment` is stripped at resolution.
     pub target_path: String,
-    /// Trailing text after `—`/`:` on a typed frontmatter entry.
-    pub explanation: Option<String>,
     /// An embed form (`![…]`): a display nicety, never a distinct verb (data-model.md).
     pub embed: bool,
     /// A Markdown-form link, resolved note-relative first, then vault-root.
@@ -79,66 +76,36 @@ fn reference(text: &str, span: &LinkSpan) -> ParsedLink {
     ParsedLink {
         edge_type: "references".to_string(),
         target_path: text[span.target.clone()].to_string(),
-        explanation: None,
         embed: span.embed,
         md_form: span.form == LinkForm::Markdown,
         caption: span.caption.clone().map(|c| text[c].to_string()),
     }
 }
 
-/// Parse a typed spec `<verb> [[path|alias]] [— explanation]` (data-model.md).
-fn parse_typed_spec(rest: &str) -> Option<ParsedLink> {
-    // A lowercase-kebab verb.
-    let verb_end = rest.find(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'));
-    let verb_end = match verb_end {
-        Some(0) | None => return None, // no verb (e.g. "[[..]]") or no following token
-        Some(n) => n,
+/// Parse one entry of a verb's frontmatter list into a typed edge (data-model.md). The
+/// entry must be one link and nothing else, so prose a note keeps under the same key is
+/// never read as an edge.
+pub fn parse_relation(verb: &str, entry: &str) -> Option<ParsedLink> {
+    let entry = entry.trim();
+    let mut spans = Vec::new();
+    scan_line(entry, 0, &mut spans);
+    let [span] = spans.as_slice() else {
+        return None;
     };
-    let verb = &rest[..verb_end];
-    if !verb.starts_with(|c: char| c.is_ascii_lowercase()) {
-        return None;
-    }
-
-    let after_verb = rest[verb_end..].trim_start();
-    let inner_and_rest = after_verb.strip_prefix("[[")?;
-    let close = inner_and_rest.find("]]")?;
-    let inner = &inner_and_rest[..close];
-    let tail = &inner_and_rest[close + 2..];
-
-    let (target, alias) = split_wiki_inner(inner, 0);
-    if target.is_empty() {
-        return None;
-    }
-    Some(ParsedLink {
+    let whole_entry = match span.form {
+        LinkForm::Wiki => entry.starts_with("[[") && entry.find("]]") == Some(entry.len() - 2),
+        LinkForm::Markdown => entry.starts_with('[') && entry.find(')') == Some(entry.len() - 1),
+    };
+    whole_entry.then(|| ParsedLink {
         edge_type: verb.to_string(),
-        target_path: inner[target].to_string(),
-        caption: alias.map(|a| inner[a].to_string()),
-        explanation: extract_explanation(tail),
-        embed: false,
-        md_form: false,
+        ..reference(entry, span)
     })
 }
 
-/// Parse one `b2_relations:` entry: a typed spec, or a bare `[[…]]` ⇒ `references`. The
-/// only parser that yields a verb or explanation (data-model.md).
-pub fn parse_relation(spec: &str) -> Option<ParsedLink> {
-    let spec = spec.trim();
-    if let Some(link) = parse_typed_spec(spec) {
-        return Some(link);
-    }
-    // Bare link → references.
-    let mut spans = Vec::new();
-    scan_line(spec, 0, &mut spans);
-    spans.first().map(|span| reference(spec, span))
-}
-
-/// Render a typed `b2_relations:` entry, the inverse of [`parse_relation`]
-/// (data-model.md). `target_path` is written verbatim; a blank explanation is omitted.
-pub fn render_relation(verb: &str, target_path: &str, explanation: Option<&str>) -> String {
-    match explanation.map(str::trim).filter(|e| !e.is_empty()) {
-        Some(e) => format!("{verb} [[{target_path}]] — {e}"),
-        None => format!("{verb} [[{target_path}]]"),
-    }
+/// Render the entry `b2 link` appends under a verb's key, the inverse of
+/// [`parse_relation`] (data-model.md). `target_path` is written verbatim.
+pub fn render_relation(target_path: &str) -> String {
+    format!("[[{target_path}]]")
 }
 
 /// Collect every link in `line` as a [`LinkSpan`] offset by `base`. Markdown-form links
@@ -259,14 +226,6 @@ fn is_external_target(target: &str) -> bool {
     }
 }
 
-/// The explanation after a typed link, introduced by `—` or `:` (data-model.md).
-fn extract_explanation(tail: &str) -> Option<String> {
-    let t = tail.trim_start();
-    let body = t.strip_prefix('—').or_else(|| t.strip_prefix(':'))?;
-    let e = body.trim();
-    (!e.is_empty()).then(|| e.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -373,7 +332,6 @@ mod tests {
         assert_eq!(l.edge_type, "references");
         assert_eq!(l.target_path, "papers/x.pdf");
         assert_eq!(l.caption.as_deref(), Some("the paper"));
-        assert_eq!(l.explanation, None);
         assert!(!l.embed);
     }
 
@@ -391,7 +349,6 @@ mod tests {
         let links = parse_links(body);
         assert_eq!(links.len(), 2);
         assert!(links.iter().all(|l| l.edge_type == "references"));
-        assert!(links.iter().all(|l| l.explanation.is_none()));
     }
 
     #[test]
@@ -402,62 +359,55 @@ mod tests {
     }
 
     #[test]
-    fn parse_relation_reads_verb_link_and_explanation() {
-        let l = parse_relation("supports [[papers/x.pdf|the paper]] — key evidence").unwrap();
+    fn parse_relation_types_a_bare_link_with_the_key_it_sits_under() {
+        let l = parse_relation("supports", "[[papers/x.pdf|the paper]]").unwrap();
         assert_eq!(l.edge_type, "supports");
         assert_eq!(l.target_path, "papers/x.pdf");
         assert_eq!(l.caption.as_deref(), Some("the paper"));
-        assert_eq!(l.explanation.as_deref(), Some("key evidence"));
+        assert!(!l.md_form);
 
-        let bare = parse_relation("[[notes/a|A]]").unwrap();
-        assert_eq!(bare.edge_type, "references");
-        assert_eq!(bare.target_path, "notes/a");
-
-        assert!(parse_relation("just some words").is_none());
+        let md = parse_relation("references", " [A](notes/a.md) ").unwrap();
+        assert_eq!(md.edge_type, "references");
+        assert_eq!(md.target_path, "notes/a.md");
+        assert!(md.md_form);
     }
 
     #[test]
-    fn relation_accepts_a_colon_separator_and_keeps_a_tail_verb_verbatim() {
-        let colon =
-            parse_relation("supersedes [[notes/old-plan|Old plan]] : replaced after Q2").unwrap();
-        assert_eq!(colon.edge_type, "supersedes");
-        assert_eq!(colon.explanation.as_deref(), Some("replaced after Q2"));
-
-        let tail = parse_relation("inspired-by [[notes/x|X]]").unwrap();
-        assert_eq!(tail.edge_type, "inspired-by");
-        assert_eq!(tail.explanation, None);
+    fn parse_relation_ignores_an_entry_that_is_not_exactly_one_link() {
+        for entry in [
+            "just some words",
+            "Smith 2020, see [[notes/a]]",
+            "[[notes/a]] — because",
+            "[[notes/a]] [[notes/b]]",
+            "![[image.png]]",
+            "[site](https://example.com)",
+            "[[]]",
+            "",
+        ] {
+            assert!(
+                parse_relation("supports", entry).is_none(),
+                "must not be an edge: {entry:?}"
+            );
+        }
     }
 
     #[test]
     fn a_rendered_relation_parses_back_to_what_it_was_rendered_from() {
-        let cases: &[(&str, &str, Option<&str>)] = &[
-            (
-                "supports",
-                "concepts/memory",
-                Some("applies the forgetting curve"),
-            ),
-            ("contradicts", "notes/a.md", None),
-            ("references", "papers/x.pdf", Some("the key table")),
-            ("inspired-by", "deep/nested/note", Some("a: colon inside")),
-        ];
-        for &(verb, target, explanation) in cases {
-            let spec = render_relation(verb, target, explanation);
-            let got = parse_relation(&spec).unwrap();
+        for target in [
+            "concepts/memory",
+            "notes/a.md",
+            "papers/x.pdf",
+            "deep/nested/a note",
+        ] {
+            let entry = render_relation(target);
+            let got = parse_relation("contradicts", &entry).unwrap();
             assert_eq!(
                 (got.edge_type.as_str(), got.target_path.as_str()),
-                (verb, target),
-                "{spec}"
+                ("contradicts", target),
+                "{entry}"
             );
-            assert_eq!(got.explanation.as_deref(), explanation, "{spec}");
         }
-        assert_eq!(
-            render_relation("supports", "a", Some("  ")),
-            "supports [[a]]"
-        );
-        assert_eq!(
-            render_relation("supports", "a", Some(" why ")),
-            "supports [[a]] — why"
-        );
+        assert_eq!(render_relation("a"), "[[a]]");
     }
 
     #[test]

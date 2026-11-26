@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Hybrid Retrieval"
-b2_relations:
-  - "part-of [[vector-search/070-cosine-similarity]] — see also"
+part-of:
+  - "[[vector-search/070-cosine-similarity]]"
 ---
 
 # Hybrid Retrieval

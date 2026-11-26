@@ -96,16 +96,10 @@ pub fn cmd_rm(cli: &Cli, target: &str, recursive: bool) -> Result<(), CliError> 
     }
 }
 
-pub fn cmd_link(
-    cli: &Cli,
-    src: &str,
-    dst: &str,
-    edge_type: &str,
-    explanation: Option<&str>,
-) -> Result<(), CliError> {
+pub fn cmd_link(cli: &Cli, src: &str, dst: &str, edge_type: &str) -> Result<(), CliError> {
     // Opens with the real model, like `add`/`mv`; a frontmatter-only edit won't re-embed.
     let vault = open_vault(cli.require_vault(None)?, true)?;
-    let report = vault.link(src, dst, edge_type, explanation)?;
+    let report = vault.link(src, dst, edge_type)?;
     emit(cli.json, &report, |report| {
         if report.created {
             println!(

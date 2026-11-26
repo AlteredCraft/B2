@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Approximate Nearest Neighbors"
-b2_relations:
-  - "supports [[vector-search/010-hybrid-retrieval]] — see also"
+supports:
+  - "[[vector-search/010-hybrid-retrieval]]"
 ---
 
 # Approximate Nearest Neighbors

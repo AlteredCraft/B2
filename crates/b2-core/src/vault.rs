@@ -237,7 +237,6 @@ impl Vault {
                 }
                 .to_string(),
                 label: n.label,
-                explanation: n.explanation,
                 origin: n.origin,
                 created,
             });
@@ -256,7 +255,6 @@ impl Vault {
                 origin: e.origin,
                 caption: e.caption,
                 embed: e.embed,
-                explanation: e.explanation,
             })
             .collect())
     }
@@ -269,7 +267,6 @@ impl Vault {
                 target: u.target,
                 relation: u.edge_type,
                 origin: u.origin,
-                explanation: u.explanation,
             })
             .collect())
     }
@@ -826,17 +823,11 @@ impl Vault {
     }
 
     /// Commit a typed connection `src --type--> dst` (`b2 link`, flow ③) to the source's
-    /// frontmatter `b2_relations:`, never the body (ADR-0010). `edge_type` must be a core
+    /// frontmatter, under the key named for the verb, never the body (ADR-0010). `edge_type` must be a core
     /// verb ([`Error::InvalidRelation`]). Idempotent: an existing edge writes nothing.
     ///
     /// Re-projection embeds, so adapters open with the index's embedder.
-    pub fn link(
-        &self,
-        src_ref: &str,
-        dst_ref: &str,
-        edge_type: &str,
-        explanation: Option<&str>,
-    ) -> Result<LinkReport> {
+    pub fn link(&self, src_ref: &str, dst_ref: &str, edge_type: &str) -> Result<LinkReport> {
         let _op = tracing::debug_span!(
             target: "b2::vault", "link",
             src = src_ref, dst = dst_ref, edge_type
@@ -864,12 +855,12 @@ impl Vault {
         }
 
         // The title is the filename, so B2 writes no alias.
-        let spec = link::render_relation(edge_type, &dst_path, explanation);
+        let entry = link::render_relation(&dst_path);
 
-        // 1. Markdown first: append to frontmatter b2_relations: (never the body, G2).
+        // 1. Markdown first: append to the verb's frontmatter list (never the body, G2).
         let abs = self.root.join(&src_path);
         let mut parsed = note::parse(&fs::read_to_string(&abs)?);
-        parsed.add_relation(&spec)?;
+        parsed.add_relation(edge_type, &entry)?;
         fs::write(&abs, parsed.as_str())?;
 
         // 2. Re-project, so the edge materializes from the line just written.

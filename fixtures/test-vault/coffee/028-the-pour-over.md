@@ -1,8 +1,8 @@
 ---
 type: note
 title: "The Pour-Over"
-b2_relations:
-  - "derived-from [[coffee/078-water-temperature]] — see also"
+derived-from:
+  - "[[coffee/078-water-temperature]]"
 ---
 
 # The Pour-Over

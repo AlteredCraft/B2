@@ -97,7 +97,7 @@ pub enum Command {
     /// Replace a note's **body** with Markdown piped on stdin — the CLI/agent editing
     /// surface (the counterpart to the desktop editor's save). NOTE is a vault-relative
     /// path; the note must already exist (`b2 add` creates one). Pipe the body
-    /// **alone** — the frontmatter (including B2's managed `b2_relations:`) is
+    /// **alone** — the frontmatter (including the typed links B2 appends) is
     /// left untouched, so no `---` block. The note is re-projected (chunks + FTS + graph)
     /// so the index stays live; a later `b2 reindex` fills the changed body's vectors.
     Write {
@@ -164,7 +164,8 @@ pub enum Command {
         #[arg(long, value_name = "OTHER")]
         explain: Option<String>,
     },
-    /// Commit a typed connection SRC → DST into SRC's frontmatter `b2_relations:`.
+    /// Commit a typed connection SRC → DST into SRC's frontmatter, as a link under the
+    /// key named for the relation verb.
     /// SRC and DST are each a vault-relative path.
     Link {
         /// The source note (the edge points *from* it): a vault-relative path.
@@ -174,9 +175,6 @@ pub enum Command {
         /// The relation verb (a core verb: references/supports/contradicts).
         #[arg(long = "type", default_value = "references")]
         edge_type: String,
-        /// Optional explanation — trailing text shown after the link.
-        #[arg(long)]
-        explanation: Option<String>,
     },
     /// Ask one question about your vault and stream a grounded answer. The model
     /// answers **only** from passages retrieved out of your notes and cites them by
