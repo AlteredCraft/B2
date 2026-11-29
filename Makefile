@@ -6,9 +6,9 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help doctor install uninstall ui-install build fmt ui-build ui-dev icons \
-	app app-cpu app-build check ci no-tokio test test-ui check-app audit \
-	coverage coverage-html coverage-lcov coverage-all coverage-app \
+.PHONY: help doctor install install-cpu uninstall plugin-install build fmt plugin-build \
+	check ci no-tokio test test-plugin audit \
+	coverage coverage-html coverage-lcov coverage-all \
 	init eval eval-sweep eval-stemmer stability stability-bless calibrate eval-metal \
 	compare-device eval-chat
 
@@ -30,39 +30,6 @@ VAULT ?=
 doctor: ## Sanity-check the local toolchain and print the fix for anything missing — run this first.
 	-@scripts/doctor.sh
 
-# --force because the version stays 0.1.0; re-run to update after code changes.
-install: ## Install the `b2` binary to ~/.cargo/bin (on PATH; no alias, works from any dir).
-	cargo install --path crates/b2-cli --locked --force
-
-uninstall: ## Remove the installed `b2` binary.
-	cargo uninstall b2-cli
-
-# A prerequisite of every recipe that needs node_modules (~0.3s when satisfied), so a pull
-# that adds a frontend dep can't leave node_modules a commit behind.
-ui-install: ## Install the frontend's npm dependencies (a prerequisite of every recipe that needs them).
-	npm --prefix ui install
-
-##@ Dev
-
-# build and run
-
-build: ## Build the whole workspace.
-	cargo build
-
-fmt: ## Auto-format the workspace.
-	cargo fmt
-
-ui-build: ui-install ## Type-check + build the frontend bundle into ui/dist (what the Tauri host embeds).
-	npm --prefix ui run build
-
-ui-dev: ui-install ## Vite dev server on :5173 (usually started automatically by `make app`).
-	npm --prefix ui run dev
-
-# Run after adding an icon to ui/scripts/gen-icons.ts or bumping bootstrap-icons;
-# `make test-ui` fails on a stale generated file.
-icons: ui-install ## Regenerate ui/src/icons.gen.ts from the bootstrap-icons package.
-	npm --prefix ui run icons
-
 # Metal on Apple Silicon (GH #40), CPU elsewhere. A compile-time switch; the runtime still
 # falls back to CPU if the GPU can't initialize.
 UNAME_S := $(shell uname -s)
@@ -74,70 +41,92 @@ METAL_FEATURE := --features metal
 endif
 endif
 
-# e.g. `B2_VAULT_PATH=~/notes make app`. Switching device re-embeds the vault. Needs
-# ui-install because Tauri's beforeDevCommand runs `npm run dev` outside `make`.
-app: ui-install ## Run the desktop app in dev — auto-selects Metal on Apple Silicon; `make app-cpu` forces CPU.
-	cd crates/b2-desktop && cargo tauri dev $(METAL_FEATURE)
+# The Obsidian plugin runs whichever `b2` is installed, and the device is part of the
+# embedding space's identity (M2), so the installed build must stay on one device.
+# --force because the version stays 0.1.0; re-run to update after code changes.
+install: ## Install the `b2` binary to ~/.cargo/bin: Metal on Apple Silicon, CPU elsewhere. The plugin runs this binary.
+	cargo install --path crates/b2-cli --locked --force $(METAL_FEATURE)
 
-app-cpu: ui-install ## Force the CPU embedder regardless of platform — the A/B counterpart to the default `make app`.
-	cd crates/b2-desktop && cargo tauri dev
+# Switching device re-embeds the vault on the next reindex.
+install-cpu: ## Install `b2` with the CPU embedder regardless of platform, the A/B counterpart to `make install`.
+	cargo install --path crates/b2-cli --locked --force
 
-app-build: ui-install ## Bundle the desktop app (per-platform); builds the frontend first (beforeBuildCommand).
-	cd crates/b2-desktop && cargo tauri build
+uninstall: ## Remove the installed `b2` binary.
+	cargo uninstall b2-cli
+
+# A prerequisite of every recipe that needs node_modules (~0.3s when satisfied), so a pull
+# that adds a plugin dep can't leave node_modules a commit behind.
+plugin-install: ## Install the Obsidian plugin's npm dependencies (a prerequisite of every recipe that needs them).
+	npm --prefix obsidian-plugin install
+
+##@ Dev
+
+# build and run
+
+build: ## Build the whole workspace.
+	cargo build
+
+fmt: ## Auto-format the workspace.
+	cargo fmt
+
+# My vault loads the plugin through a symlink to obsidian-plugin/, so a build is live after
+# `obsidian plugin:reload id=b2-similar`.
+plugin-build: plugin-install ## Typecheck and bundle the Obsidian plugin to obsidian-plugin/main.js.
+	npm --prefix obsidian-plugin run build
 
 ##@ Gates
 
 # `check` is the constant loop; `ci` is the complete pass CI runs. The rest are building
 # blocks. `-D warnings` is what makes clippy a gate: it exits 0 on warnings.
 
-# Excludes b2-desktop from clippy: linting it embeds ui/dist, so `ci` covers it. test-ui runs
-# last via `$(MAKE)`, not as a prerequisite, so the cheaper cargo stages fail first.
-check: ## Fast gate (~3s) — fmt-check, lint, engine + frontend tests. The one you run while working.
+# test-plugin runs last via `$(MAKE)`, not as a prerequisite, so the cheaper cargo stages
+# fail first.
+check: ## Fast gate: fmt-check, lint, engine and plugin tests. The one you run while working.
 	cargo fmt --check
-	cargo clippy --workspace --exclude b2-desktop -- -D warnings
+	cargo clippy --workspace -- -D warnings
 	cargo test -p b2-core
-	$(MAKE) test-ui
+	$(MAKE) test-plugin
 
-# `check` + `check-app` + every test, without the overlap. `ui-build` satisfies the desktop
-# crate's ui/dist embed, so one clippy pass covers the workspace. Stage order is failure
-# order, cheapest first; `audit` is last because it queries the npm advisory service every
-# run, so a slow registry can't delay a real failure above it.
-ci: no-tokio ui-build ## Complete gate (~18s warm) — every mechanical check in one pass; exactly what CI runs.
+# `check` plus every other test and the plugin's typecheck and bundle. Stage order is
+# failure order, cheapest first; `audit` is last because it queries the npm advisory service
+# every run, so a slow registry can't delay a real failure above it.
+ci: no-tokio ## Complete gate: every mechanical check in one pass; exactly what CI runs.
 	cargo fmt --check
 	cargo clippy --workspace -- -D warnings
 	cargo test
-	$(MAKE) test-ui
+	$(MAKE) plugin-build
+	$(MAKE) test-plugin
 	$(MAKE) audit
 
 # GH #174: a dependency's default features once pulled a whole async HTTP stack into `b2`.
-# Scoped to `b2-cli`; `b2-desktop` links tokio legitimately, via Tauri.
+# Covers the whole workspace: nothing in B2 is async (ADR-0011).
 # Not `if cargo tree -i tokio`: `-i` exits non-zero both when tokio is absent and on other
 # errors (e.g. an ambiguous spec), so inverting it would fail open. Line 1 fails loudly if
 # the tree can't resolve; line 2 greps a flat list (`^tokio v`, so `tokio-util` won't match).
 # `--locked` stops `cargo tree` rewriting Cargo.lock. Default edges include dev-deps, since
 # `cargo test` compiles them too.
-no-tokio: ## Fail if tokio is back in the `b2` binary's dependency tree (GH #174).
-	@cargo tree -p b2-cli --locked > /dev/null
-	@if cargo tree -p b2-cli --locked --prefix none --format '{p}' | grep -Eq '^tokio v'; then \
-		echo "error: tokio is in b2-cli's dependency tree again (GH #174) —"; \
+no-tokio: ## Fail if tokio is back in the workspace's dependency tree (GH #174).
+	@cargo tree --workspace --locked > /dev/null
+	@if cargo tree --workspace --locked --prefix none --format '{p}' | grep -Eq '^tokio v'; then \
+		echo "error: tokio is in the dependency tree again (GH #174) —"; \
 		echo "       a dependency is probably pulling an async HTTP stack via default features:"; \
-		cargo tree -p b2-cli --locked --invert tokio || true; \
+		cargo tree --workspace --locked --invert tokio || true; \
 		exit 1; \
 	fi
 
 test: ## Fast, deterministic, model-free engine suite (b2-core only) — the bulk of the test weight.
 	cargo test -p b2-core
 
-test-ui: ui-install ## The frontend's pure-logic suite (node's own test runner over ui/src/**/*.test.ts).
-	npm --prefix ui test
-
-check-app: ui-build ## Lint the desktop crate alone (needs ui/dist, so the frontend builds first) — the heavy half of `check`.
-	cargo clippy -p b2-desktop -- -D warnings
+# The suite drives the real `b2` binary, so it builds this checkout's and points the tests
+# at it rather than whatever `b2` is on PATH.
+test-plugin: plugin-install ## The Obsidian plugin's pure-logic suite, against this checkout's `b2` (fake embedder).
+	cargo build -p b2-cli
+	B2_BIN=$(CURDIR)/target/debug/b2 B2_EMBEDDER=fake npm --prefix obsidian-plugin test
 
 # `npm install` reports vulnerabilities but exits 0; `npm audit` gates (GH #87 §3). Not in
-# `ui-install` (a new advisory must not stop the app launching) nor `check` (needs network).
-audit: ## Fail on a high-or-worse advisory in the frontend dep tree (needs network; runs as part of `make ci`).
-	npm --prefix ui audit --audit-level=high
+# `plugin-install` (a new advisory must not stop a build) nor `check` (needs network).
+audit: plugin-install ## Fail on a high-or-worse advisory in the plugin's dep tree (needs network; runs as part of `make ci`).
+	npm --prefix obsidian-plugin audit --audit-level=high
 
 ##@ Coverage
 
@@ -158,12 +147,7 @@ coverage-lcov: ## lcov.info for editor gutters (VS Code Coverage Gutters, etc.) 
 
 # Heavier on a cold cache: b2-cli depends on b2-embed, so candle still compiles.
 coverage-all: ## Engine + the CLI adapter — its tests spawn the instrumented binary, so those runs count.
-	cargo llvm-cov --workspace --exclude b2-desktop --exclude b2-embed
-
-# Expect a low number: b2-desktop is a dumb adapter, and its behaviour is covered by the
-# façade suite.
-coverage-app: ui-build ## Coverage for the desktop host's own unit tests.
-	cargo llvm-cov -p b2-desktop
+	cargo llvm-cov --workspace --exclude b2-embed
 
 ##@ Model
 

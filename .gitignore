@@ -3,7 +3,7 @@
 **/*.rs.bk
 Cargo.lock.orig
 
-# cargo-llvm-cov artifacts (`just coverage*`). Both live under /target above, but the
+# cargo-llvm-cov artifacts (`make coverage*`). Both live under /target above, but the
 # raw profiles are named here because a stale set silently skews the next report —
 # `cargo llvm-cov clean` is the fix, never committing them.
 /target/llvm-cov/
@@ -17,14 +17,6 @@ Cargo.lock.orig
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
-
-# Frontend (ui/) — npm deps + the Vite build output. The bundle is generated from
-# src/, so it's never committed (the Tauri host embeds ui/dist at build time).
-ui/node_modules/
-ui/dist/
-
-# Tauri generated artifacts (schemas, gen/) under the desktop host crate.
-crates/b2-desktop/gen/
 
 # macOS
 .DS_Store

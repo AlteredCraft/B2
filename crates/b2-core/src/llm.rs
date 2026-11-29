@@ -18,8 +18,8 @@ pub enum Role {
     Assistant,
 }
 
-/// One turn of the conversation. Deserializable too, so the desktop hands history back
-/// over IPC; it never reaches disk.
+/// One turn of the conversation. Deserializable too, so an adapter can hand history back
+/// in; it never reaches disk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatTurn {
     pub role: Role,

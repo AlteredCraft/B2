@@ -8,10 +8,12 @@
 mod config;
 mod model;
 mod provision;
+mod shared;
 
 pub use config::{EmbedConfig, ModelChoice, ModelInfo, Source, AVAILABLE_MODELS, DEFAULT_MODEL};
 pub use model::{active_device_label, LocalEmbedder};
 pub use provision::{provision, ProvisionReport};
+pub use shared::SharedEmbedder;
 
 /// `B2_EMBEDDER=fake` forces the deterministic fake embedder everywhere.
 pub const ENV_EMBEDDER: &str = "B2_EMBEDDER";
@@ -51,8 +53,7 @@ pub enum EmbedError {
     #[error("model load failed: {0}")]
     Load(String),
 
-    /// [`EmbedConfig::set_model`] got an id not in [`AVAILABLE_MODELS`]. Reachable only
-    /// from the desktop settings picker.
+    /// [`EmbedConfig::set_model`] got an id not in [`AVAILABLE_MODELS`].
     #[error("unknown embedding model '{0}'")]
     UnknownModel(String),
 }

@@ -1,0 +1,17 @@
+{
+  "name": "b2-obsidian",
+  "version": "0.0.1",
+  "private": true,
+  "description": "B2 in Obsidian: the related notes a note does not link yet, and typed links, from the local B2 index.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --external:obsidian --external:electron --platform=node --format=cjs --target=es2021 --outfile=main.js",
+    "test": "node --experimental-strip-types --test --test-reporter=spec \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.14.4",
+    "typescript": "^7.0.2"
+  }
+}

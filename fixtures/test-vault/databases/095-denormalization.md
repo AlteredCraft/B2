@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Denormalization"
-b2_relations:
-  - "derived-from [[databases/065-vacuuming]] — see also"
+derived-from:
+  - "[[databases/065-vacuuming]]"
 ---
 
 # Denormalization

@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Managing Interruptions"
-b2_relations:
-  - "derived-from [[productivity/046-saying-no]] — see also"
+derived-from:
+  - "[[productivity/046-saying-no]]"
 ---
 
 # Managing Interruptions

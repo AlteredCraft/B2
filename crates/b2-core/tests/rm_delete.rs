@@ -166,8 +166,13 @@ fn delete_resource_removes_file_and_inventory_and_dangles_links() {
     assert_eq!(report.dangled, vec![SRS_PATH.to_string()]);
 
     assert!(!root.join("resources/data.txt").exists());
-    let listed = vault.list_resources().unwrap();
-    assert!(listed.iter().all(|r| r.path != "resources/data.txt"));
+    assert_eq!(
+        count(
+            &index_conn(&root),
+            "resources WHERE path = 'resources/data.txt'"
+        ),
+        0
+    );
 
     let explain = vault.explain(SRS_PATH).unwrap();
     assert!(explain.resources.is_empty());
@@ -244,7 +249,7 @@ fn delete_dir_removes_resources_and_their_inventory() {
     assert_eq!(report.deleted_notes, 0);
     assert_eq!(report.deleted_resources, 4);
     assert!(!root.join("resources").exists());
-    assert!(vault.list_resources().unwrap().is_empty());
+    assert_eq!(count(&index_conn(&root), "resources"), 0);
 }
 
 #[test]

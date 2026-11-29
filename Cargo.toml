@@ -5,10 +5,9 @@ members = [
     "crates/b2-embed",
     "crates/b2-llm",
     "crates/b2-cli",
-    "crates/b2-desktop",
 ]
 
-# B2: local-first Markdown PKM with AI connection discovery. Design lives in docs/.
+# B2: an intelligence layer over a folder of Markdown, used from Obsidian. Design lives in docs/.
 
 # Optimize dependencies even in dev builds, but keep our own `b2-*` crates at opt-level 0
 # so rebuilds stay fast. Unoptimized candle (and its gemm backend) embeds ~13× slower, and
@@ -24,6 +23,4 @@ opt-level = 0
 [profile.dev.package.b2-llm]
 opt-level = 0
 [profile.dev.package.b2-cli]
-opt-level = 0
-[profile.dev.package.b2-desktop]
 opt-level = 0

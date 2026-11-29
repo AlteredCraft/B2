@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Consensus Under Partition"
-b2_relations:
-  - "elaborates [[distributed-systems/081-retries-and-jitter]] — see also"
+elaborates:
+  - "[[distributed-systems/081-retries-and-jitter]]"
 ---
 
 # Consensus Under Partition

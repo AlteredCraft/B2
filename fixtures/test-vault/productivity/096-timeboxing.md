@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Timeboxing"
-b2_relations:
-  - "part-of [[productivity/166-energy-management]] — see also"
+part-of:
+  - "[[productivity/166-energy-management]]"
 ---
 
 # Timeboxing

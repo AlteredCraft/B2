@@ -69,8 +69,7 @@ fn neighbors_of_memory_are_inbound_resolved_to_paths_and_titles() {
     assert!(ns
         .iter()
         .all(|n| n.title.as_deref() == Some("spaced-repetition")));
-    assert!(ns.iter().any(|n| n.relation == "supports"
-        && n.explanation.as_deref() == Some("applies the forgetting curve")));
+    assert!(ns.iter().any(|n| n.relation == "supports"));
 }
 
 #[test]

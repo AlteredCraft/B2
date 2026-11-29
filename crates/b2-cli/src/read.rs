@@ -8,7 +8,9 @@ use crate::{emit, print_json};
 use b2_core::resource::{doc_kind, DocKind};
 use b2_core::vault::{
     ExplainView, ResourceExplainView, SearchEvidenceView, SimilarExplainView, SimilarStanding,
+    Vault,
 };
+use serde::Serialize;
 
 pub fn cmd_neighbors(cli: &Cli, note: &str) -> Result<(), CliError> {
     // A pure graph query: no model needed.
@@ -25,12 +27,7 @@ pub fn cmd_neighbors(cli: &Cli, note: &str) -> Result<(), CliError> {
         for n in neighbors {
             let arrow = arrow(&n.direction);
             let name = display_name(n.title.as_deref(), &n.path);
-            let explanation = n
-                .explanation
-                .as_deref()
-                .map(|e| format!(" — {e}"))
-                .unwrap_or_default();
-            println!("{arrow} {}  {name} ({}){explanation}", n.label, n.path);
+            println!("{arrow} {}  {name} ({})", n.label, n.path);
         }
         for u in &unresolved {
             println!(
@@ -44,15 +41,27 @@ pub fn cmd_neighbors(cli: &Cli, note: &str) -> Result<(), CliError> {
 pub fn cmd_explain(cli: &Cli, note: &str) -> Result<(), CliError> {
     // A pure graph read: no model needed.
     let vault = open_vault(cli.vault_or_cwd(), false)?;
-    // Dispatch by the argument's shape (§9b #8).
-    if doc_kind(note) == DocKind::Resource {
-        return emit(
-            cli.json,
-            &vault.explain_resource(note)?,
-            print_resource_card,
-        );
+    match explain_view(&vault, note)? {
+        Explained::Resource(view) => emit(cli.json, &view, print_resource_card),
+        Explained::Note(view) => emit(cli.json, &view, print_explanation),
     }
-    emit(cli.json, &vault.explain(note)?, print_explanation)
+}
+
+/// What `explain` shows: a note's connections, or a resource's fallback card.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum Explained {
+    Note(ExplainView),
+    Resource(ResourceExplainView),
+}
+
+/// `explain` on `target`, dispatched by the argument's shape (§9b #8).
+pub fn explain_view(vault: &Vault, target: &str) -> Result<Explained, CliError> {
+    Ok(if doc_kind(target) == DocKind::Resource {
+        Explained::Resource(vault.explain_resource(target)?)
+    } else {
+        Explained::Note(vault.explain(target)?)
+    })
 }
 
 /// `explain` on a resource, for a human: the fallback card's metadata and backlinks.
@@ -87,9 +96,6 @@ fn print_explanation(view: &ExplainView) {
                 "  {arrow} {}  {target} ({})  [{}]",
                 c.label, c.path, c.origin
             );
-            if let Some(why) = &c.explanation {
-                println!("      why: {why}");
-            }
         }
         // An orphan is surfaced, never acted on.
         if !view.connections.iter().any(|c| c.direction == "inbound") {
@@ -106,9 +112,6 @@ fn print_explanation(view: &ExplainView) {
             );
             decorate(&mut line, r.embed, r.caption.as_deref());
             println!("{line}");
-            if let Some(why) = &r.explanation {
-                println!("      why: {why}");
-            }
         }
     }
     // Shown as broken rather than dropped (GH #12).
@@ -119,9 +122,6 @@ fn print_explanation(view: &ExplainView) {
                 "  ⚠ {}  [[{}]]  (no matching note or file)  [{}]",
                 u.relation, u.target, u.origin
             );
-            if let Some(why) = &u.explanation {
-                println!("      why: {why}");
-            }
         }
     }
 }

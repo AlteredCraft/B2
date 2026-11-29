@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Lifetimes Explained"
-b2_relations:
-  - "elaborates [[rust/082-iterators-and-laziness]] — see also"
+elaborates:
+  - "[[rust/082-iterators-and-laziness]]"
 ---
 
 # Lifetimes Explained

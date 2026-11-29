@@ -26,8 +26,8 @@ A note needs nothing: no frontmatter and no id. Its identity is its vault-relati
 type: concept
 tags: [learning, memory]
 created: 2026-06-20
-b2_relations:
-  - "contradicts [[notes/cramming-works]] — short-term recall only"
+contradicts:
+  - "[[notes/cramming-works]]"
 ---
 Spaced repetition schedules reviews at expanding intervals.
 
@@ -38,7 +38,8 @@ Frontmatter keys B2 knows, all optional:
 
 | Key | Meaning |
 |---|---|
-| `b2_relations` | Typed links (below). The only key B2 ever writes. |
+| `references`, `supports`, `contradicts` | Typed links (below). The only keys B2 ever writes to. |
+| Any other key that holds links (`related`, `part-of`) | Typed links too, with the key as the verb. B2 reads them and never writes them. |
 | `type` | The kind of note (`concept`, `source`, `daily`). Free-form; display only. |
 | `tags` | A list of strings. |
 | `created` | Set by `b2 add` when it creates a note. |
@@ -56,17 +57,25 @@ of two places, and B2 never copies between them (G2):
 | Home | Syntax | What it can say |
 |---|---|---|
 | **Body** | `[[path]]`, `[[path\|alias]]`, `[text](path)`, `![[file]]` | That this note points at that one. Always an untyped `references` edge, `origin=inline`. |
-| **Frontmatter** | A `b2_relations:` entry: `"<verb> [[path]] — explanation"` | A verb and an optional why, `origin=frontmatter`. |
+| **Frontmatter** | A link listed under a key, and the key is the verb: `supports: ["[[path]]"]` | A verb, `origin=frontmatter`. |
 
 - You write body links. B2 reads them and never adds one.
-- `b2 link` and the app's **Link** append a `b2_relations:` entry and never touch the body.
-  You can write entries by hand too.
-- An entry with no verb reads as `references`. The explanation follows `—` or `:`. B2
-  writes entries quoted, so they are always YAML-safe, with a bare `[[path]]` target.
+- `b2 link`, which the plugin's **Link as…** calls, appends one link under `references:`,
+  `supports:` or `contradicts:` and never touches the body. You can write entries by hand too, and so can
+  Obsidian's properties panel, where a typed link is an ordinary clickable property.
+- YAML carries the structure, so B2 parses only the link. The value is a list of links, or
+  one link on its own. Quote each one: an unquoted `[[path]]` is a nested YAML list.
+- An entry is a link only when it is exactly one link. A value with anything around the
+  link, or no link at all, is your metadata and yields no edge. That is what lets any key
+  hold links without B2 claiming the key.
+- There is no explanation field. The reason two notes relate belongs in the prose.
+- B2 writes entries quoted, with a bare `[[path]]` target, and only into a block list. It
+  refuses to append to an inline value (`supports: "[[x]]"`) rather than rewrite your YAML.
 - A typed entry may target a note the body already links. A different verb adds a second
-  edge beside the plain one. The same verb collapses to one edge, and the frontmatter row
-  wins because only it carries the explanation.
+  edge beside the plain one. The same verb collapses to one edge, kept as the frontmatter
+  row.
 - To remove a link, delete its line. It is gone on the next reindex.
+- The old `b2_relations:` key is no longer read. It is an unknown key like any other.
 
 ### The verbs
 
@@ -87,7 +96,7 @@ B2 never writes a reciprocal link into the target.
 ### Dangling links
 
 A link whose target matches no note and no resource is still an edge (G5). It keeps the
-text you wrote, shows as unresolved in `b2 neighbors`, `b2 explain` and the app, and heals
+text you wrote, shows as unresolved in `b2 neighbors`, `b2 explain` and the plugin's panel, and heals
 on the next reindex once the target exists. Renaming a note outside B2 produces exactly
 this.
 
@@ -100,9 +109,8 @@ What each link becomes in the index (the `edges` table):
 | `src_path` | The note the link is written in. Always a note (G6). |
 | `dst_path`, `dst_resource_path` | The note or resource it resolves to. Both NULL when dangling. |
 | `dst_path_raw` | The target exactly as written. |
-| `type` | The verb. `references` for every body link. |
+| `type` | The verb: the frontmatter key the link sits under. `references` for every body link. |
 | `origin` | `inline` or `frontmatter`. |
-| `explanation` | The why. Frontmatter entries only. |
 | `caption`, `embed` | A Markdown link's text or an embed's alt text, and whether it is an embed. |
 
 An edge's id is derived from `(src, dst, type, occurrence)`, so nothing is written into the
@@ -111,10 +119,8 @@ file to identify it.
 ## Resources
 
 Every non-`.md` file is a resource: inventoried by path, classed by extension (`text`,
-`html`, `pdf`, `image`, `media`, `binary`), content-hashed, shown in the file tree, and
-linkable from a note. `b2 mv` moves one and repairs inbound links exactly as it does for a
-note. Importing one (a drag from Finder, `Vault::import_file`) copies its bytes verbatim; a
-dropped `.md` arrives as a note.
+`html`, `pdf`, `image`, `media`, `binary`), content-hashed, and linkable from a note.
+`b2 mv` moves one and repairs inbound links exactly as it does for a note.
 
 Two limits today:
 
@@ -124,13 +130,12 @@ Two limits today:
 
 ## Folders
 
-B2 proxies the filesystem: create (an occupied target is refused), move (links into the
-folder are repaired), delete. Empty folders work everywhere, because the tree is read from
-disk and not from the index.
+Folders are yours and are never indexed. `b2 mv` moves one whole and repairs the links
+into it, and `b2 rm -r` deletes one with everything inside. Creating a folder is left to
+Obsidian or the shell.
 
 ## The golden vault
 
 `fixtures/golden-vault/` is the smallest vault that exercises all of this, and what the
 integration tests run against. `notes/spaced-repetition.md` links `concepts/memory.md` twice:
-once in the body (`references`, inline) and once in frontmatter (`supports`, with an
-explanation). So `b2 neighbors concepts/memory` returns two rows.
+once in the body (`references`, inline) and once in frontmatter (under `supports:`). So `b2 neighbors concepts/memory` returns two rows.

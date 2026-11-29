@@ -228,7 +228,7 @@ pub fn why_tools() -> Vec<ToolSpec> {
         ToolSpec {
             name: TOOL_NEIGHBORS.to_string(),
             description: "The notes a note is already linked to, in either direction, with \
-                the relation and any explanation the user wrote."
+                the relation."
                 .to_string(),
             parameters: serde_json::json!({
                 "type": "object",

@@ -289,7 +289,7 @@ fn changing_dim_recreates_the_vector_space_and_clears_vectors() {
 }
 
 /// Concurrent embed passes leave one intact vector space (C1). The GH #55 lock is
-/// the CLI's alone, so a desktop and a CLI reindex really overlap. The quiet failure is a
+/// the CLI's alone, so two processes embedding one index really overlap. The quiet failure is a
 /// late `DROP` leaving a "complete" embed over a half-empty space.
 #[test]
 fn concurrent_embed_passes_leave_one_intact_vector_space() {

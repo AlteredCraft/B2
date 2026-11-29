@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Mulching"
-b2_relations:
-  - "refutes [[gardening/147-companion-planting]] — see also"
+refutes:
+  - "[[gardening/147-companion-planting]]"
 ---
 
 # Mulching

@@ -1,8 +1,8 @@
 ---
 type: note
 title: "SQLite as a Library"
-b2_relations:
-  - "relates [[databases/185-schema-migrations]] — see also"
+relates:
+  - "[[databases/185-schema-migrations]]"
 ---
 
 # SQLite as a Library

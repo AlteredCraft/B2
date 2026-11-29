@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Extraction Yield"
-b2_relations:
-  - "part-of [[coffee/118-extraction-yield]] — see also"
+part-of:
+  - "[[coffee/118-extraction-yield]]"
 ---
 
 # Extraction Yield

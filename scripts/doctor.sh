@@ -56,10 +56,10 @@ else
   warn "make not found — it ships with the Xcode Command Line Tools (run: xcode-select --install) or Linux's build-essential; cargo/cargo run still work without it."
 fi
 
-# --- Node + npm (needed for ui/, the desktop frontend) ---------------------------------------
-# Version floor from vite 6's engines.node: "^18.0.0 || ^20.0.0 || >=22.0.0" (so 19 and 21
-# are unsupported).
-section "Node.js + npm (desktop app frontend)"
+# --- Node + npm (needed to build and test obsidian-plugin/) ----------------------------------
+# Version floor: the plugin's suite runs TypeScript with `node --experimental-strip-types`,
+# which needs Node 22.6 or later.
+section "Node.js + npm (Obsidian plugin)"
 nvm_available() {
   [[ -n "${NVM_DIR:-}" && -s "${NVM_DIR}/nvm.sh" ]] || [[ -s "$HOME/.nvm/nvm.sh" ]]
 }
@@ -75,12 +75,10 @@ if command -v node >/dev/null 2>&1; then
   NODE_MAJOR="${NODE_VERSION_STR#v}"
   NODE_MAJOR="${NODE_MAJOR%%.*}"
   if [[ "$NODE_MAJOR" =~ ^[0-9]+$ ]]; then
-    if (( NODE_MAJOR == 18 || NODE_MAJOR == 20 || NODE_MAJOR >= 22 )); then
+    if (( NODE_MAJOR >= 22 )); then
       pass "node found ($NODE_VERSION_STR)"
-    elif (( NODE_MAJOR < 18 )); then
-      fail "node $NODE_VERSION_STR is too old — vite 6 needs Node 18, 20, or 22+; $(node_install_hint)"
     else
-      warn "node $NODE_VERSION_STR is an odd-numbered (non-LTS) release — vite 6 requires Node 18, 20, or 22+ and may misbehave on $NODE_MAJOR; $(node_install_hint)"
+      fail "node $NODE_VERSION_STR is too old — the plugin's test runner needs Node 22.6 or later; $(node_install_hint)"
     fi
   else
     pass "node found ($NODE_VERSION_STR)"
@@ -93,24 +91,13 @@ if command -v npm >/dev/null 2>&1; then
 else
   fail "npm not found — comes with Node; $(node_install_hint)"
 fi
-if [[ -d "ui/node_modules" ]] && [[ -n "$(ls -A ui/node_modules 2>/dev/null)" ]]; then
-  pass "ui/node_modules present"
+if [[ -d "obsidian-plugin/node_modules" ]] && [[ -n "$(ls -A obsidian-plugin/node_modules 2>/dev/null)" ]]; then
+  pass "obsidian-plugin/node_modules present"
 else
-  fail "ui/ dependencies not installed — run: make ui-install"
+  fail "the plugin's dependencies are not installed — run: make plugin-install"
 fi
 
-# --- Tauri CLI (the one that broke: `make app` needs `cargo tauri`) -------------------------
-section "Tauri CLI"
-if TAURI_VERSION_OUT="$(cargo tauri --version 2>&1)"; then
-  pass "cargo-tauri found ($TAURI_VERSION_OUT)"
-  if [[ "$TAURI_VERSION_OUT" != *" 2."* ]]; then
-    warn "expected a 2.x Tauri CLI (this project's tauri.conf.json is schema v2); found: $TAURI_VERSION_OUT — if \`make app\` fails with a config error, run: cargo install tauri-cli --locked --force"
-  fi
-else
-  fail "cargo-tauri not found — run: cargo install tauri-cli --locked"
-fi
-
-# --- Platform native build toolchain (needed to compile the Tauri host + candle) ------------
+# --- Platform native build toolchain (needed to compile candle and the bundled SQLite) ------
 section "Platform build toolchain"
 case "$(uname -s)" in
   Darwin)
@@ -121,14 +108,14 @@ case "$(uname -s)" in
     fi
     ;;
   Linux)
-    if command -v pkg-config >/dev/null 2>&1 && { pkg-config --exists webkit2gtk-4.1 2>/dev/null || pkg-config --exists webkit2gtk-4.0 2>/dev/null; }; then
-      pass "webkit2gtk found via pkg-config"
+    if command -v cc >/dev/null 2>&1; then
+      pass "C compiler found ($(command -v cc))"
     else
-      warn "webkit2gtk (+ friends) not detected — Tauri's Linux prerequisites (build-essential, webkit2gtk-4.1-dev, libssl-dev, libayatana-appindicator3-dev, librsvg2-dev) may be missing; see https://v2.tauri.app/start/prerequisites/"
+      fail "no C compiler found — install your distribution's build tools (Debian/Ubuntu: sudo apt install build-essential)"
     fi
     ;;
   *)
-    warn "unrecognized platform ($(uname -s)) — this repo's desktop-app path is developed on macOS; native build prerequisites are unverified here"
+    warn "unrecognized platform ($(uname -s)) — B2 is developed on macOS; native build prerequisites are unverified here"
     ;;
 esac
 
@@ -162,19 +149,26 @@ if command -v rustup >/dev/null 2>&1; then
   fi
 fi
 
-# --- Informational: B2_VAULT_PATH --------------------------------------------------------
-# FYI only: `make app` opens the vault switcher when unset.
-section "Vault (informational)"
-if [[ -n "${B2_VAULT_PATH:-}" ]]; then
-  info "B2_VAULT_PATH set: $B2_VAULT_PATH — make app will open this vault directly"
+# --- The installed binary and Obsidian (what daily use needs) --------------------------------
+# The plugin runs the installed `b2`, never this checkout's target/ build.
+section "Daily use (the installed b2 and Obsidian)"
+if command -v b2 >/dev/null 2>&1; then
+  pass "b2 found on PATH ($(command -v b2))"
 else
-  info "B2_VAULT_PATH not set — make app will open the in-app vault switcher (or set it to jump straight to a vault)"
+  warn "b2 is not installed — run: make install. The Obsidian plugin needs it."
+fi
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  if [[ -d "/Applications/Obsidian.app" || -d "$HOME/Applications/Obsidian.app" ]]; then
+    pass "Obsidian found"
+  else
+    warn "Obsidian not found in an Applications folder — the plugin runs inside it: https://obsidian.md"
+  fi
 fi
 
 # --- Summary ---------------------------------------------------------------------------------
 section "Summary"
 if [[ "$FAILS" -eq 0 ]]; then
-  printf '  %sAll required checks passed%s (%d warning(s)). Try: make app\n' "$C_GREEN" "$C_RESET" "$WARNS"
+  printf '  %sAll required checks passed%s (%d warning(s)). Try: make check\n' "$C_GREEN" "$C_RESET" "$WARNS"
   exit 0
 else
   printf '  %s%d check(s) failed%s, %d warning(s). Fix the [FAIL] items above, then re-run: make doctor\n' "$C_RED" "$FAILS" "$C_RESET" "$WARNS"

@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Brew Ratio"
-b2_relations:
-  - "references [[coffee/048-the-espresso-shot]] — see also"
+references:
+  - "[[coffee/048-the-espresso-shot]]"
 ---
 
 # Brew Ratio

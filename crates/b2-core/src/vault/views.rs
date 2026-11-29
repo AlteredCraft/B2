@@ -1,5 +1,6 @@
 //! The display-ready views the façade returns: what the CLI prints (human and `--json`)
-//! and what the desktop reuses as its IPC contract (`ui/src/types.ts` mirrors them).
+//! and what `b2 serve` sends the Obsidian plugin, which parses them in
+//! `obsidian-plugin/src/b2.ts`.
 
 use crate::ingest::SkippedNote;
 use serde::Serialize;
@@ -78,7 +79,6 @@ pub struct NeighborView {
     pub direction: String,
     /// Display label: the verb outbound, its inverse inbound (ADR-0010).
     pub label: String,
-    pub explanation: Option<String>,
     /// Edge origin: `"inline"` (a body link) or `"frontmatter"` (ADR-0010).
     pub origin: String,
     /// The other note's `created` date, resolved from the projection (GH #22).
@@ -98,7 +98,6 @@ pub struct ResourceLinkView {
     pub caption: Option<String>,
     /// Whether the link is an embed (`![…]` / `![[…]]`).
     pub embed: bool,
-    pub explanation: Option<String>,
 }
 
 /// One outbound link that resolves to no note or resource (a folder name, a typo),
@@ -109,7 +108,6 @@ pub struct UnresolvedLink {
     pub target: String,
     pub relation: String,
     pub origin: String,
-    pub explanation: Option<String>,
 }
 
 /// A note's full connection picture for `b2 explain`.
@@ -152,15 +150,6 @@ pub struct NoteView {
 pub struct NoteSummary {
     pub path: String,
     pub title: Option<String>,
-}
-
-/// One resource's identity for the file tree.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ResourceSummary {
-    pub path: String,
-    pub class: String,
-    pub size: i64,
-    pub mtime: Option<i64>,
 }
 
 /// The resource fallback card's data: inventory metadata plus inbound backlinks.
@@ -295,14 +284,34 @@ pub struct SimilarView {
     pub title: Option<String>,
     /// Best chunk-pair similarity to the anchor; higher is nearer.
     pub score: f64,
-    /// An excerpt of the candidate chunk that achieved `score`.
+    /// An excerpt of the candidate chunk that achieved `score`, flattened to one line.
     pub evidence: String,
+    /// That same chunk's stored text verbatim, line breaks intact, for an adapter that
+    /// renders it as Markdown. Served whole: the chunker keeps prose near its target size,
+    /// and what runs longer is a code fence or table it would not split, which a cut here
+    /// would break too. Empty if the chunk vanished mid-read (C1), like `evidence`.
+    pub passage: String,
+    /// The heading breadcrumb in effect where `passage` starts (`"A > B"`), if any.
+    pub passage_heading_path: Option<String>,
+    /// Where `passage` sits in the note as of the last index; `None` if the chunk vanished.
+    /// The body slice equals `passage` unless the eval-only `prepend_heading_path` chunk
+    /// knob prefixed the breadcrumb to the stored text.
+    pub passage_byte_range: Option<BodyRange>,
     /// The best-passage z over the anchor's candidate population (GH #192), the input
     /// for the strength band (GH #150). Non-increasing down the list; gates nothing
     /// (ADR-0014). Band landmarks come from `make eval` (GH #182). `None` when
     /// ungraded, which adapters must say.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub z: Option<f64>,
+}
+
+/// A span of a note's body (frontmatter excluded, as [`NoteView::body`]) in UTF-8 byte
+/// offsets, `start..end`, so an adapter can open the note at a passage (GH #232). The body
+/// is a suffix of the file, so its file offset is `file length - body length`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BodyRange {
+    pub start: usize,
+    pub end: usize,
 }
 
 /// Explain for a Similar & unlinked card (GH #236): where a note stands in the anchor's

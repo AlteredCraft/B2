@@ -200,7 +200,7 @@ fn shared_neighbors_are_reported_with_titles() {
     assert_eq!(
         ex.shared_neighbors[0].title,
         v.read("hub.md").unwrap().title,
-        "with the title the rest of the app shows"
+        "with the title every other view shows"
     );
 }
 

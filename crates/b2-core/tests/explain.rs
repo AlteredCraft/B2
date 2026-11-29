@@ -27,13 +27,6 @@ fn explain_shows_the_header_and_outbound_edges_with_their_why() {
         .find(|c| c.label == "supports")
         .expect("a supports edge");
     assert_eq!(supports.origin, "frontmatter", "the typed home");
-    assert!(
-        supports
-            .explanation
-            .as_deref()
-            .is_some_and(|w| w.contains("forgetting curve")),
-        "the typed edge carries its why: {supports:?}"
-    );
     let references = view
         .connections
         .iter()
@@ -122,17 +115,10 @@ fn explain_shows_inbound_backlinks_with_inverse_labels() {
     assert!(view.connections.iter().all(|c| c.direction == "inbound"));
     assert!(view.connections.iter().all(|c| c.path == SRS_PATH));
 
-    let supported_by = view
-        .connections
-        .iter()
-        .find(|c| c.label == "supported-by")
-        .expect("the inverse label of supports");
     assert!(
-        supported_by
-            .explanation
-            .as_deref()
-            .is_some_and(|w| w.contains("forgetting curve")),
-        "inbound edges keep the edge's why: {supported_by:?}"
+        view.connections.iter().any(|c| c.label == "supported-by"),
+        "the inverse label of supports: {:?}",
+        view.connections
     );
 }
 
@@ -156,7 +142,7 @@ fn explain_surfaces_frontmatter_provenance() {
     fs::write(
         root.join("author.md"),
         "---\ntype: note\ntitle: Author\n\
-         b2_relations:\n  - \"supports [[concepts/memory|Human memory]] — via frontmatter\"\n---\n\
+         supports:\n  - \"[[concepts/memory|Human memory]]\"\n---\n\
          A body with no links.\n",
     )
     .unwrap();

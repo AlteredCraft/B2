@@ -1,8 +1,8 @@
 ---
 type: note
 title: "The Feed-Forward Block"
-b2_relations:
-  - "example-of [[transformers/124-positional-encoding]] — see also"
+example-of:
+  - "[[transformers/124-positional-encoding]]"
 ---
 
 # The Feed-Forward Block

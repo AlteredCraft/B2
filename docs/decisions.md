@@ -69,14 +69,27 @@ What follows:
 *Invariants G1 to G6.*
 
 Typed relations need a home that survives B2 being deleted, without turning prose into a
-markup dialect. So body links stay plain, and a verb and its explanation live only in
-frontmatter `b2_relations:`.
+markup dialect. So body links stay plain, and a verb lives only in frontmatter.
+
+A typed link is a link listed under a frontmatter key, and the key is the verb:
+`supports: ["[[path]]"]`. Until 2026-11 it was a string in one namespaced key,
+`b2_relations: ["supports [[path]] — why"]`. That was a small grammar B2 had to
+pattern-match: an entry that failed to match yielded no edge and no warning, any other tool
+had to reimplement the rules, and Obsidian showed the entry as plain text. With one key per
+verb, YAML carries the structure, B2 parses only the link, and the link is an ordinary
+Obsidian property.
+
+Two things were given up for that. There is no explanation on a link, because a second
+structure to hold one would bring the grammar back; the reason goes in the prose. And B2 no
+longer has a namespaced key that can never collide with mine: the guard is that an entry is
+read only when it is exactly one link, and that B2 writes only on `b2 link`. In exchange,
+links a vault already keeps under its own keys (`related:`) become edges, typed by the key.
 
 The core is three verbs because stance is the one thing similarity can't infer. The vectors
 already say two notes are related; whether one supports or contradicts the other is
 something only I know.
 
-Ruled out: an inbox of machine-proposed links with accept and reject state (it would make
+Ruled out: reading `b2_relations:` alongside the new shape (two grammars to keep), an inbox of machine-proposed links with accept and reject state (it would make
 the index authoritative for something), stored reciprocal links, and edge ids or provenance
 written into files.
 
@@ -86,18 +99,21 @@ B2 is a local tool whose I/O is a file walk, a SQLite handle and one HTTP stream
 A runtime buys nothing and costs a large dependency tree. Everything is sync, and cancelling
 a stream is returning early from a blocking read.
 
-`make no-tokio` gates it, because one dependency added with default features can pull the
-whole async HTTP stack back in while every other check stays green. That happened once
-(GH #174). The only runtime in the tree is Tauri's, in the desktop host.
+`make no-tokio` gates it across the whole workspace, because one dependency added with
+default features can pull the whole async HTTP stack back in while every other check stays
+green. That happened once (GH #174). `b2 serve` is a blocking read loop on stdin, so the
+long-running mode needs no runtime either.
 
-## ADR-0012. One typed façade, two dumb adapters
+## ADR-0012. One typed façade, thin adapters
 
 *Invariant E3.*
 
 Two front ends over one engine grow into two subtly different products unless the boundary
-is enforced. So `Vault` is the only API, each CLI or desktop command is parse, one call,
-render, and the desktop reuses the CLI's `--json` view types as its IPC contract. A fix in
-the core fixes both, and the app inherits the engine's tests.
+is enforced. So `Vault` is the only API, and the `b2` CLI is the only code that calls it:
+each command, one-shot or under `b2 serve`, is parse, one call, render. The Obsidian plugin
+sits one step further out. It calls `b2`, reads the same `--json` views a terminal or an
+agent gets, and holds no engine logic. A fix in the core fixes every surface, and the plugin
+inherits the engine's tests.
 
 ## ADR-0014. Discovery always serves the ranked list
 
@@ -131,3 +147,39 @@ What it taught:
   corpus.
 - Folding the weak tail of a real query's results was measured and doesn't pay. The fused
   order isn't an evidence order, so that complaint is reranking work, not disclosure work.
+
+## ADR-0024. B2 runs inside Obsidian, as a plugin over a local engine
+
+*Invariants E3, E5, K1. Decided 2026-11-29.*
+
+B2 began as its own desktop app, built to replace Obsidian. The reason for a second app was
+that Obsidian hid non-Markdown files, and its "detect all file extensions" setting removed
+that reason. What B2 has that Obsidian lacks is the intelligence layer: evidence-checked
+search, the related notes I have not linked, typed links, cited chat, and a CLI agents can
+drive. Obsidian already does the editor, the file tree, the graph and the keyboard, and
+does them better than a second app would. So the desktop app and its frontend were deleted,
+and the only interface is an Obsidian plugin over the same engine. The last commit that
+holds the app is tagged `desktop-final`.
+
+The plugin talks to the engine through the `b2` binary, moving to one long-running
+`b2 serve` per vault over stdio. A spawn per call is fast for reads over stored vectors
+(12 ms on a 941-note vault) and unusable for anything that loads the embedding model (6 s).
+
+What this gives up:
+
+- **Mobile.** The plugin runs a local binary, so it is desktop only.
+- **A vault only B2 writes to.** The W invariants hold for B2's own writes and no further.
+  Obsidian rewrites links on rename and reformats YAML when a property is edited.
+- **A rendering boundary B2 owns end to end.** B2 controls its own panels only (E5).
+- **The typed graph view and one keyboard registry.** Obsidian's graph shows links without
+  their type, and Obsidian's hotkey settings replace the registry (K1).
+- **Driving the UI in tests.** Obsidian has no headless harness, so the plugin stays thin
+  and its logic lives in modules that run under node.
+- **A self-contained install.** B2 is three installs: Obsidian, the `b2` binary, the model.
+
+Ruled out: a local HTTP server (a port and an attack surface for something one parent
+process uses), and compiling the engine to WASM or a Node addon (it loses Metal and puts a
+440 MB model inside Electron's renderer; its only gain is mobile).
+
+A custom interface can return if daily use shows Obsidian is the limit. The engine and the
+CLI do not depend on Obsidian, so that would be a new adapter, not a rewrite.

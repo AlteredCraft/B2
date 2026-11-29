@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Brew Ratio"
-b2_relations:
-  - "supersedes [[coffee/068-the-bloom]] — see also"
+supersedes:
+  - "[[coffee/068-the-bloom]]"
 ---
 
 # Brew Ratio

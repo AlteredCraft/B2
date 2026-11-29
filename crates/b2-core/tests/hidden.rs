@@ -153,7 +153,7 @@ fn authoring_refuses_a_hidden_destination() {
         Error::AddDestination(_)
     ));
     assert!(matches!(
-        vault.create_note("notes/.draft2.md").unwrap_err(),
+        vault.add_note("notes/.draft2.md", None, None).unwrap_err(),
         Error::AddDestination(_)
     ));
     assert!(matches!(
@@ -172,12 +172,7 @@ fn authoring_refuses_a_hidden_destination() {
             .unwrap_err(),
         Error::MoveDestination(_)
     ));
-    assert!(matches!(
-        vault.create_dir(".templates2").unwrap_err(),
-        Error::DirDestination(_)
-    ));
 
     // Only a leading dot hides; an interior dot is ordinary.
-    assert!(vault.create_note("notes/v1.2.md").is_ok());
-    assert!(vault.create_dir("notes/v1.2").is_ok());
+    assert!(vault.add_note("notes/v1.2.md", None, None).is_ok());
 }

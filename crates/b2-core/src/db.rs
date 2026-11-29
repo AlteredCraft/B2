@@ -27,8 +27,8 @@ use std::time::Duration;
 ///
 /// 3: plain vector tables (M4). 4: `resources`. 5: `porter unicode61` FTS (GH #157).
 /// 6: path-keyed, content-addressed `embeddings` (GH #170). 7: unread columns and
-/// `note_aliases` dropped.
-pub const SCHEMA_VERSION: i64 = 7;
+/// `note_aliases` dropped. 8: `edges.explanation` dropped.
+pub const SCHEMA_VERSION: i64 = 8;
 
 /// Statements at or over this take the slow-query WARN path (`B2_SLOW_QUERY_MS`
 /// overrides; see [`slow_query_threshold`]).
@@ -178,8 +178,8 @@ fn enter_wal_mode(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Whether an error is lock contention. `SQLITE_LOCKED` too, because the desktop opens
-/// the index from more than one thread.
+/// Whether an error is lock contention. `SQLITE_LOCKED` too, for a host that opens the
+/// index from more than one thread.
 fn is_locked(err: &Error) -> bool {
     matches!(err, Error::Sqlite(e) if matches!(
         e.sqlite_error_code(),
@@ -365,7 +365,6 @@ fn apply_schema(conn: &Connection) -> Result<()> {
            dst_path_raw      TEXT NOT NULL,
            type              TEXT NOT NULL,
            origin            TEXT NOT NULL CHECK (origin IN ('inline','frontmatter')),
-           explanation       TEXT,
            embed             INTEGER NOT NULL DEFAULT 0,
            caption           TEXT,
            occurrence_index  INTEGER NOT NULL DEFAULT 0,
@@ -531,15 +530,6 @@ pub fn resource_stat(conn: &Connection, path: &str) -> Result<Option<(i64, Optio
         .optional()?)
 }
 
-/// One `list_resources` row: a resource's identity and stat for the file tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResourceListing {
-    pub path: String,
-    pub class: String,
-    pub size: i64,
-    pub mtime: Option<i64>,
-}
-
 /// One resource's full inventory row: the fallback card's metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResourceDetail {
@@ -547,20 +537,6 @@ pub struct ResourceDetail {
     pub size: i64,
     pub mtime: Option<i64>,
     pub content_hash: String,
-}
-
-/// Every inventoried resource, path-ordered.
-pub fn list_resources(conn: &Connection) -> Result<Vec<ResourceListing>> {
-    let mut stmt = conn.prepare("SELECT path, class, size, mtime FROM resources ORDER BY path")?;
-    let rows = stmt.query_map([], |r| {
-        Ok(ResourceListing {
-            path: r.get(0)?,
-            class: r.get(1)?,
-            size: r.get(2)?,
-            mtime: r.get(3)?,
-        })
-    })?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
 /// One resource's [`ResourceDetail`], or `None` when not inventoried.
@@ -620,14 +596,13 @@ pub struct ResourceEdgeRow {
     pub origin: String,
     pub caption: Option<String>,
     pub embed: bool,
-    pub explanation: Option<String>,
 }
 
 /// Every edge from a note to a resource, so `explain` shows file links alongside note
 /// and dangling targets (GH #22). Ordered.
 pub fn outbound_resource_edges(conn: &Connection, note_path: &str) -> Result<Vec<ResourceEdgeRow>> {
     let mut stmt = conn.prepare(
-        "SELECT e.dst_resource_path, r.class, e.type, e.origin, e.caption, e.embed, e.explanation
+        "SELECT e.dst_resource_path, r.class, e.type, e.origin, e.caption, e.embed
          FROM edges e JOIN resources r ON r.path = e.dst_resource_path
          WHERE e.src_path = ?1 AND e.dst_resource_path IS NOT NULL
          ORDER BY e.dst_resource_path, e.type, e.occurrence_index",
@@ -640,7 +615,6 @@ pub fn outbound_resource_edges(conn: &Connection, note_path: &str) -> Result<Vec
             origin: r.get(3)?,
             caption: r.get(4)?,
             embed: r.get::<_, i64>(5)? != 0,
-            explanation: r.get(6)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
@@ -820,7 +794,7 @@ pub fn embedding_space_exists(conn: &Connection) -> Result<bool> {
 /// Ensure the vector tables exist for `(model_id, dim)`, recorded in `meta`. A model swap
 /// drops and recreates them empty, so vectors never go silently stale (M2).
 ///
-/// Serialized and atomic like [`migrate`] (C1): the desktop's reindex and a
+/// Serialized and atomic like [`migrate`] (C1): a `b2 serve` reindex and a terminal
 /// `b2 reindex` can overlap, and one's `DROP` after the other's `CREATE` breaks it.
 pub fn ensure_embedding_space(conn: &Connection, model_id: &str, dim: usize) -> Result<()> {
     if embedding_space_matches(conn, model_id, dim)? {
@@ -943,13 +917,38 @@ pub fn chunk_hit(conn: &Connection, chunk_id: i64) -> Result<Option<ChunkHit>> {
         .optional()?)
 }
 
-/// A chunk's text (None if the chunk id is unknown) — a similar card's evidence passage.
-pub fn chunk_text(conn: &Connection, chunk_id: i64) -> Result<Option<String>> {
+/// A stored chunk with where it sits in its note: a similar card's evidence passage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredPassage {
+    pub text: String,
+    pub heading_path: Option<String>,
+    /// Byte offsets into the note body, as the chunker cut it ([`crate::chunk::Chunk`]).
+    pub char_start: usize,
+    pub char_end: usize,
+}
+
+/// [`StoredPassage`] for `chunk_id`, `None` if the chunk id is unknown.
+pub fn chunk_passage(conn: &Connection, chunk_id: i64) -> Result<Option<StoredPassage>> {
     Ok(conn
-        .query_row("SELECT text FROM chunks WHERE id = ?1", [chunk_id], |r| {
-            r.get(0)
-        })
+        .query_row(
+            "SELECT text, heading_path, char_start, char_end FROM chunks WHERE id = ?1",
+            [chunk_id],
+            |r| {
+                Ok(StoredPassage {
+                    text: r.get(0)?,
+                    heading_path: r.get(1)?,
+                    char_start: get_offset(r, 2)?,
+                    char_end: get_offset(r, 3)?,
+                })
+            },
+        )
         .optional()?)
+}
+
+/// A stored byte offset: written from a `usize`, so a negative one is a corrupt row.
+fn get_offset(r: &rusqlite::Row<'_>, idx: usize) -> rusqlite::Result<usize> {
+    let v: i64 = r.get(idx)?;
+    usize::try_from(v).map_err(|_| rusqlite::Error::IntegralValueOutOfRange(idx, v))
 }
 
 /// A chunk's heading breadcrumb and text (None if the chunk id is unknown).
@@ -1252,7 +1251,6 @@ pub struct EdgeRow {
     pub dst_path_raw: String,
     pub r#type: String,
     pub origin: String,
-    pub explanation: Option<String>,
     /// An embed form (`![alt](…)` / `![[…]]`): display only, not a verb.
     pub embed: bool,
     /// The authored alt/link/alias text.
@@ -1267,8 +1265,8 @@ pub fn replace_authored_edges(conn: &Connection, src_path: &str, edges: &[EdgeRo
         conn.execute(
             "INSERT INTO edges
                (id, src_path, dst_path, dst_resource_path, dst_path_raw, type, origin,
-                explanation, embed, caption, occurrence_index)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                embed, caption, occurrence_index)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 e.id,
                 e.src_path,
@@ -1277,7 +1275,6 @@ pub fn replace_authored_edges(conn: &Connection, src_path: &str, edges: &[EdgeRo
                 e.dst_path_raw,
                 e.r#type,
                 e.origin,
-                e.explanation,
                 e.embed,
                 e.caption,
                 e.occurrence_index,

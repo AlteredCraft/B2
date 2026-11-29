@@ -1,8 +1,8 @@
 ---
 type: note
 title: "The Embedding Space"
-b2_relations:
-  - "contradicts [[vector-search/050-approximate-nearest-neighbors]] — see also"
+contradicts:
+  - "[[vector-search/050-approximate-nearest-neighbors]]"
 ---
 
 # The Embedding Space

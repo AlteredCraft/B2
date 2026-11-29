@@ -1,6 +1,6 @@
 # Architecture
 
-How B2 is built: the crates, the index, and the flows over it. Read this to find your way
+How B2 is built: the parts, the index, and the flows over it. Read this to find your way
 around the code. What a vault holds is [data-model.md](data-model.md), the rules are
 [invariants.md](invariants.md), and the reasons are [decisions.md](decisions.md).
 
@@ -14,20 +14,57 @@ The vault is the only durable thing. `<vault>/.b2/b2.sqlite` is a cache derived 
 delete it, reindex, and it comes back the same (S2). Everything below exists to keep that
 true.
 
-## Crates
+## The parts
 
-| Crate | Role |
+```
+Obsidian (editor, file tree, graph, hotkeys, properties)
+  └── the B2 plugin: panel, commands, settings              TypeScript, no engine logic
+        └── the `b2` binary                                  one call per action today
+              └── Vault façade → b2-core, b2-embed, b2-llm
+                    └── <vault>/.b2/b2.sqlite
+
+Terminal and agents ── `b2 <command> --json` ───────────────┘
+```
+
+| Part | Role |
 |---|---|
 | `b2-core` | The whole engine and its one typed API, the `Vault` façade (`vault.rs`). Model-free and deterministic: bundled SQLite with FTS5, blake3, YAML. No ML, no HTTP, no clock. |
 | `b2-embed` | The real embedder: candle running a bge model in-process (bge-base, 768-dim, by default; bge-small supported). Also home of the eval harness. |
 | `b2-llm` | The real chat provider: a small sync OpenAI-compatible streaming client over `ureq`. Ollama by default. |
-| `b2-cli` | The `b2` binary. Parse args, inject the embedder and chat provider, make one `Vault` call, print text or `--json`. |
-| `b2-desktop` | The Tauri host. Each command is deserialize, one `Vault` call, serialize, reusing the CLI's `--json` view types as the IPC contract. The frontend is `ui/` (Vite, vanilla TypeScript, CodeMirror 6). |
+| `b2-cli` | The `b2` binary, and the only code that calls the façade. Parse args, inject the embedder and chat provider, make one `Vault` call, print text or `--json`. |
+| `obsidian-plugin/` | The interface (ADR-0024). An Obsidian plugin that calls `b2`, parses the `--json` views and paints them. Its own rules are in [obsidian-plugin/CLAUDE.md](../obsidian-plugin/CLAUDE.md). |
+
+`b2 serve` is the CLI as a long-running process, for a host that calls it many times. It
+reads JSON requests line by line on stdin and makes one façade call per request, replying on
+stdout with the same view the `--json` command prints. It is a blocking loop with no threads
+(ADR-0011). Each request opens the vault fresh, as a one-shot command does, so a deleted and
+rebuilt index is picked up at once. Only the embedding model is kept, loaded by the first
+request that embeds.
 
 Dependencies point one way, from the adapters to the core (E3). Engine modules other than
 `vault.rs` are called directly only by tests. The models reach the core through two traits
 it defines, `Embedder` and `LlmProvider`, so the engine and its tests run on deterministic
 fakes (M1).
+
+## The plugin
+
+`obsidian-plugin/`. Obsidian is the editor, the file tree and the keyboard. The plugin adds
+one sidebar panel that follows the open note, a status bar item and a settings tab.
+
+- **Every action is one `b2 … --json` call.** The plugin builds the arguments, runs the
+  binary and paints the parsed view. A rule about what "linked" or "similar" means belongs
+  in `b2-core` (E3).
+- **Each call spawns `b2` today.** That is fast for reads over stored vectors (`similar`,
+  `explain`, `status`) and slow for anything that loads the embedding model (`link`,
+  `reindex`). `b2 serve` exists to fix that and the plugin does not use it yet
+  ([roadmap.md](roadmap.md)).
+- **Parsing is defensive.** The installed `b2` may be older than the plugin, so a missing
+  field degrades (`passage` falls back to `evidence`) and never throws.
+- **Logic lives in pure modules** with no `obsidian` import (`b2.ts`, `b2index.ts`,
+  `panel.ts`, `settingsdata.ts`, `strength.ts`), so node can test them.
+- **Rendering is a trust boundary** (E5), and every action is also a command (K1).
+- **Link as…** runs `b2 link`, which writes the note from outside Obsidian. A note open with
+  unsaved edits can lose one side. Routing writes through Obsidian is on the roadmap.
 
 ## The index
 
@@ -42,7 +79,7 @@ b2.sqlite
 ├── embeddings(text_hash PK, vector)       created at embed time
 ├── note_centroids(note_path PK, centroid) created at embed time
 └── edges(id, src_path, dst_path, dst_resource_path, dst_path_raw,
-          type, origin, explanation, caption, embed, occurrence_index)
+          type, origin, caption, embed, occurrence_index)
 ```
 
 The DDL is in `db.rs`. What matters about the shape:
@@ -73,9 +110,8 @@ The DDL is in `db.rs`. What matters about the shape:
 2. **Embed:** fill in a vector for every chunk that lacks one, in batches, then refresh the
    centroids.
 
-A projected but unembedded vault is already keyword-searchable. The desktop relies on that:
-it projects on every vault open, paints, embeds in the background, and watches the folder
-for changes made anywhere.
+A projected but unembedded vault is already keyword-searchable. Nothing reindexes on its
+own yet: run `b2 reindex`, or press Reindex in the plugin's settings.
 
 - **Incremental by default.** A note whose body hash is unchanged and whose chunks all have
   vectors is skipped. Edges are always re-derived, because a link's target may have moved.
@@ -138,8 +174,16 @@ that I haven't linked?" from stored vectors alone: no model call, no network.
 5. Rank, attach a z-score when the list can be graded (at least `STATS_MIN_POPULATION`
    candidates, a real model, non-zero spread), and cut to `limit`.
 
+Each card (`SimilarView`) carries that passage twice: `evidence`, flattened to one line,
+and `passage`, the stored chunk verbatim for an adapter that renders Markdown. It is served
+whole, not capped: the chunker keeps prose near its target, and only a code fence or table
+it refuses to split runs longer, which a cut would break as well. Beside it are
+`passage_heading_path` and `passage_byte_range`, the chunk's stored `char_start..char_end`,
+which are UTF-8 byte offsets into the note body (frontmatter excluded) as of the last index,
+so an adapter can open the note at the passage. Each card costs one chunk read.
+
 The list is always served (D1). The z only paints the strength band, and an ungraded list
-says so. `explain_similar` (`b2 similar --explain`, the app's **Explain**) reads one
+says so. `explain_similar` (`b2 similar --explain`) reads one
 candidate's place in the same computation, so it can't disagree with the list.
 
 ## Chat
@@ -153,11 +197,11 @@ search pipeline, assemble the grounded prompt, stream tokens through a callback 
 value cancels, then resolve each `[n]` to a path and excerpt. A marker that names no passage
 resolves to nothing, and the answer text is never rewritten.
 
-**`Vault::why_similar`** (`b2 why`, the app's **Why?**) is the one tool-using turn. The
+**`Vault::why_similar`** (`b2 why`) is the one tool-using turn. The
 model is offered four read-only tools, each a single façade read: `b2_passage_pairs`,
 `b2_similar`, `b2_neighbors` and `b2_read`.
 
-- The loop lives in the core, so both adapters behave the same, and it is bounded
+- The loop lives in the core, so every caller behaves the same, and it is bounded
   (`MAX_TOOL_ROUNDS`, `MAX_CALLS_PER_ROUND`). The last round offers no tools.
 - A tool call is model output. A malformed or unknown one gets an `error:` result, not a
   failed turn.
@@ -185,12 +229,14 @@ table names exactly which files and links to touch.
 - Nothing re-embeds, because vectors belong to the text.
 
 A move made outside B2 is a delete plus a create. Inbound links dangle visibly (G5) and
-heal if the target reappears. B2 doesn't guess a repair (W4).
+heal if the target reappears. B2 doesn't guess a repair (W4). A rename in Obsidian is such a
+move, but Obsidian rewrites the inbound links itself, so nothing dangles: the next reindex
+sees a note gone, a note new, and links that already point at it.
 
 ## Concurrency
 
-`db.rs`. The app, a `b2` command and a backgrounded `b2 reindex &` may all hold one index
-(C1).
+`db.rs`. The plugin's `b2` calls, a terminal `b2` command and a backgrounded
+`b2 reindex &` may all hold one index (C1).
 
 - Opening a current, complete index costs two reads and no write lock, so a reader is never
   refused because a reindex is running.
@@ -201,7 +247,8 @@ heal if the target reappears. B2 doesn't guess a repair (W4).
 - The switch to WAL mode is retried by hand: it is the one statement `busy_timeout` doesn't
   cover.
 - Waiting is bounded. Past the budget, a stuck writer is reported.
-- Writers stay single in flight: the CLI's `reindex` lock, the desktop's one embed slot.
+- Writers stay single in flight: `b2 reindex` takes a lock, and a reindex under `b2 serve`
+  takes the same one.
 
 Any new drop-and-rebuild in `db.rs` must take the same shape.
 
@@ -210,7 +257,7 @@ Any new drop-and-rebuild in `db.rs` must take the same shape.
 - `b2 init` downloads and verifies the model, and nothing else ever downloads. Without it,
   anything that embeds fails fast with "run `b2 init`".
 - Changing the model or the compute device is a swap (M2): the next `reindex` drops the
-  vectors and re-embeds everything. Metal is chosen at build time (`make app` on Apple
+  vectors and re-embeds everything. Metal is chosen at build time (`make install` on Apple
   Silicon).
 - `B2_EMBEDDER=fake` hashes text into a vector: deterministic, not semantic. It is what the
   tests run on.
@@ -224,8 +271,10 @@ over a real vault on disk and assert on the projection.
   `discover_surfacing`), over a temp copy of `fixtures/golden-vault/`.
 - `crates/b2-cli/tests/cli.rs`: every command through the real binary, text and `--json`,
   exit codes included.
-- `b2-desktop`, `b2-embed` and `b2-llm` test their own wiring. `ui/` tests its pure-logic
-  modules under node.
+- `b2-embed` and `b2-llm` test their own wiring.
+- `obsidian-plugin/src/*.test.ts`: the plugin's pure modules under node's test runner,
+  calling the real `b2` binary. Nothing can drive the two Obsidian-facing files outside
+  Obsidian, so they stay thin and are checked in the running app.
 
 Everything runs on the fakes. Whether the results are any good is measured by the eval
 harness, out of CI ([evals.md](evals.md)).

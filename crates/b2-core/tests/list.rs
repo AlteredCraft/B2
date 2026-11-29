@@ -1,5 +1,5 @@
-//! `Vault::list_notes`, the desktop file tree's source: every indexed note, no body,
-//! ordered by path, each `read`-resolvable.
+//! `Vault::list_notes`: every indexed note, no body, ordered by path, each
+//! `read`-resolvable.
 
 mod common;
 

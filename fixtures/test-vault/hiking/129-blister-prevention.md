@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Blister Prevention"
-b2_relations:
-  - "relates [[hiking/029-trail-etiquette]] — see also"
+relates:
+  - "[[hiking/029-trail-etiquette]]"
 ---
 
 # Blister Prevention

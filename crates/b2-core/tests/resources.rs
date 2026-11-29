@@ -440,32 +440,8 @@ fn markdown_note_links_resolve_with_fragment_stripped() {
 }
 
 // ---------------------------------------------------------------------------
-// Step 5 — the façade: list_resources / explain_resource / move_resource (§4)
+// Step 5 — the façade: explain_resource / move_resource (§4)
 // ---------------------------------------------------------------------------
-
-#[test]
-fn list_resources_returns_the_inventory() {
-    let tmp = tempfile::TempDir::new().unwrap();
-    common::golden_vault_copy(tmp.path());
-    let vault = Vault::open(tmp.path()).unwrap();
-    vault.project(false).unwrap();
-
-    let listed = vault.list_resources().unwrap();
-    let brief: Vec<(&str, &str)> = listed
-        .iter()
-        .map(|r| (r.path.as_str(), r.class.as_str()))
-        .collect();
-    assert_eq!(
-        brief,
-        vec![
-            ("resources/blob.bin", "binary"),
-            ("resources/clipping.html", "html"),
-            ("resources/data.txt", "text"),
-            ("resources/diagram.png", "image"),
-        ]
-    );
-    assert!(listed.iter().all(|r| r.size > 0));
-}
 
 /// The fallback card: metadata plus backlinks with authored context.
 #[test]
@@ -495,38 +471,6 @@ fn explain_resource_carries_metadata_and_backlinks() {
 
     let missing = vault.explain_resource("resources/nope.pdf");
     assert!(matches!(missing, Err(b2_core::Error::ResourceNotFound(_))));
-}
-
-/// Only inventoried paths are readable, so the op can't be steered off the vault.
-#[test]
-fn read_resource_bytes_returns_the_file_and_refuses_the_uninventoried() {
-    let tmp = tempfile::TempDir::new().unwrap();
-    common::golden_vault_copy(tmp.path());
-    let vault = Vault::open(tmp.path()).unwrap();
-    vault.project(false).unwrap();
-
-    let bytes = vault.read_resource_bytes("resources/diagram.png").unwrap();
-    assert_eq!(
-        bytes,
-        fs::read(tmp.path().join("resources/diagram.png")).unwrap(),
-        "the viewer sees exactly the file on disk"
-    );
-
-    // On disk but never walked: no row, no read.
-    fs::write(tmp.path().join("resources/unwalked.png"), b"not indexed").unwrap();
-    assert!(matches!(
-        vault.read_resource_bytes("resources/unwalked.png"),
-        Err(b2_core::Error::ResourceNotFound(_))
-    ));
-
-    assert!(matches!(
-        vault.read_resource_bytes("notes/alpha.md"),
-        Err(b2_core::Error::ResourceNotFound(_))
-    ));
-    assert!(matches!(
-        vault.read_resource_bytes("../outside.png"),
-        Err(b2_core::Error::ResourceNotFound(_))
-    ));
 }
 
 /// A resource move rewrites inbound links in both syntaxes, each keeping its convention.

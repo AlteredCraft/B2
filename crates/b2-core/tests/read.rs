@@ -63,7 +63,7 @@ fn read_body_is_verbatim_markdown_including_wikilinks() {
     assert!(note
         .frontmatter
         .as_deref()
-        .is_some_and(|fm| fm.contains("supports [[concepts/memory|Human memory]]")));
+        .is_some_and(|fm| fm.contains("supports:\n  - \"[[concepts/memory|Human memory]]\"")));
 }
 
 #[test]

@@ -32,13 +32,16 @@ pub enum CliError {
     /// `reindex --cancel` found a run whose lock holds no readable pid yet.
     #[error("the running reindex recorded no pid")]
     ReindexPidUnknown,
-    /// `rm` on a folder without `--recursive`: the CLI's stand-in for the desktop's
-    /// confirm dialog.
+    /// `rm` on a folder without `--recursive`, the confirmation a folder delete asks for.
     #[error("folder delete requires --recursive: {0}")]
     RecursiveRequired(String),
     /// `write` with stdin on a terminal: refuse rather than hang waiting for input.
     #[error("no body piped on stdin")]
     StdinRequired,
+    /// A `serve` line that isn't a request: not JSON, no known `op`, or args that don't fit
+    /// it. Carries serde's account, which describes the request, never B2's internals.
+    #[error("bad request: {0}")]
+    BadRequest(String),
 }
 
 /// The head of a server's model list, bounded because a cloud endpoint lists hundreds.
@@ -162,13 +165,16 @@ pub fn user_message(err: &CliError) -> String {
         CliError::StdinRequired => {
             "No body piped on stdin. Pipe the new note body in, e.g. `cat new-body.md | b2 write notes/foo`.".to_string()
         }
+        CliError::BadRequest(why) => format!(
+            "B2 couldn't read that request ({why}). Send one JSON object per line, like {{\"id\": 1, \"op\": \"similar\", \"args\": {{\"note\": \"notes/a.md\"}}}}."
+        ),
         // E4. The sentence is b2-llm's; the CLI adds only its own flag.
         CliError::Llm(LlmError::Unreachable { endpoint, .. }) => format!(
             "{} Or point --llm-url (or B2_LLM_URL) at a different one.",
             unreachable_message(endpoint)
         ),
-        // Something answered and refused, a different mistake from nothing listening. The
-        // Ollama-root hint is the app's alone: only its card has asked the daemon.
+        // Something answered and refused, a different mistake from nothing listening. No
+        // Ollama-root hint: that needs the setup probe, which the CLI never runs.
         CliError::Llm(LlmError::Refused { endpoint, status, message }) => {
             refusal_message(endpoint, *status, message, None)
         }
@@ -249,7 +255,7 @@ mod tests {
         assert!(config.contains("[embedder]"), "{config}");
     }
 
-    /// The sentences are b2-llm's, shared with the desktop; the CLI adds only its flags.
+    /// The sentences are b2-llm's; the CLI adds only its flags.
     #[test]
     fn chat_setup_failures_use_the_shared_sentence_plus_the_cli_flag() {
         let endpoint = "http://localhost:1234/v1";

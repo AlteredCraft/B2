@@ -12,6 +12,7 @@ mod error;
 mod logging;
 mod read;
 mod reindex;
+mod serve;
 mod wiring;
 mod write;
 
@@ -21,6 +22,7 @@ use clap::Parser;
 use error::{user_message, CliError};
 use read::{cmd_explain, cmd_explain_similar, cmd_neighbors, cmd_search, cmd_similar};
 use reindex::{cmd_init, cmd_reindex, cmd_status};
+use serve::cmd_serve;
 use std::process::ExitCode;
 use write::{cmd_add, cmd_link, cmd_mv, cmd_rm, cmd_write};
 
@@ -76,8 +78,7 @@ fn dispatch(cli: &Cli) -> Result<(), CliError> {
             src,
             dst,
             edge_type,
-            explanation,
-        } => cmd_link(cli, src, dst, edge_type, explanation.as_deref()),
+        } => cmd_link(cli, src, dst, edge_type),
         Command::Ask { question, llm } => cmd_ask(cli, question, llm),
         Command::Why {
             note,
@@ -86,6 +87,7 @@ fn dispatch(cli: &Cli) -> Result<(), CliError> {
             llm,
         } => cmd_why(cli, note, candidate, *limit, llm),
         Command::Chat { llm } => cmd_chat(cli, llm),
+        Command::Serve => cmd_serve(cli),
     }
 }
 

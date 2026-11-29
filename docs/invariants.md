@@ -32,25 +32,31 @@ that code comments and the other docs cite.
   edit B2 composes is the move repair: rewriting the path inside inbound links to a note it
   moved, aliases untouched.
 - **W3. The on-command writes are a closed list:**
-  - `b2 link` appends one `b2_relations:` entry to frontmatter.
+  - `b2 link` appends one link under the verb's key in frontmatter.
   - The move repair (W2).
-  - The editor save and the frontmatter save: a byte-exact splice of bytes you wrote,
-    guarded by a content-hash revision.
-  - Import: the bytes handed over, copied verbatim.
-  - Create, move and delete of notes, resources and folders, on explicit command.
+  - `b2 write`: a byte-exact splice of the body you supply, guarded by a content-hash
+    revision.
+  - `b2 add` creates a note. `b2 mv` and `b2 rm` move and delete notes, resources and
+    folders.
+
+  These rules cover B2's own writes. Obsidian and its other plugins write to the vault by
+  their own rules (ADR-0024).
 - **W4. B2 never deletes, moves or repairs your files on its own.** Orphans, dangling links
   and moves made outside B2 are surfaced, never silently fixed.
 - **W5. Round trips are lossless.** `parse → serialize → parse` is byte-identical outside
-  the one edit performed. Unknown frontmatter keys survive verbatim and in order. B2's only
-  key is `b2_relations`; a generic `relations:` or an old `b2id:` is an unknown key like any
-  other.
+  the one edit performed. Unknown frontmatter keys survive verbatim and in order. B2 owns no
+  key. It appends only under `references`, `supports` and `contradicts`, only a link, and
+  only on `b2 link`. A value of yours under any key is never rewritten, and is read as a
+  link only where an entry is exactly one link (G2). An old `b2_relations:` or `b2id:` is an
+  unknown key like any other.
 
 ## L. Identity and links
 
 - **L1. A note's identity is its vault-relative path, and every edge is keyed by path.**
   Nothing is stamped into a file. A move made through B2 rewrites the inbound link text and
   re-keys the index as one operation, and a move that fails leaves every file as it was. A
-  move made outside B2 is a delete plus a create: inbound links dangle visibly (G5).
+  move made outside B2 is a delete plus a create: inbound links dangle visibly (G5), unless
+  the tool that moved the file rewrote them, as Obsidian's rename does.
 - **L2. A note's title is its filename.** A frontmatter `title:` is round-tripped and inert.
 - **L3. Resources (non-`.md` files) share the identity model.** Path-keyed, index-only, no
   sidecars. B2 reads a resource and never writes its bytes.
@@ -63,13 +69,14 @@ that code comments and the other docs cite.
   the Markdown. There is no status, no suggestion queue and no lifecycle. Committing a link
   means writing a line and re-projecting, never editing the index in place.
 - **G2. Two homes, frontmatter wins.** The edge set is the union of body links
-  (`origin=inline`, always untyped) and frontmatter `b2_relations:` entries
-  (`origin=frontmatter`, the only home of a verb and an explanation). The same
+  (`origin=inline`, always untyped) and frontmatter links (`origin=frontmatter`): an entry
+  that is exactly one link, under a key that is its verb, the only home of a verb. An entry
+  that is anything else is metadata and yields no edge. The same
   `(target, type)` in both keeps the frontmatter row. A different verb over a body-linked
   target coexists with it. Nothing is copied between homes or removed from a file.
 - **G3. A closed three-verb core plus a tolerated tail.** `references`, `supports` and
-  `contradicts` are the palette and what queries rely on. Any other verb is stored verbatim
-  and treated as opaque.
+  `contradicts` are the palette and what queries rely on. Any other key that holds links is stored verbatim
+  as the verb and treated as opaque.
 - **G4. Edges are directed and stored once.** Inverse labels are display-only. B2 never
   writes a reciprocal link into the target.
 - **G5. A link that resolves to nothing is a surfaced dangling edge, never a dropped one.**
@@ -102,8 +109,8 @@ that code comments and the other docs cite.
 
 ## D. What gets shown
 
-- **D1. Discovery always serves the ranked list.** `b2 similar` and the related-notes pane
-  rank by best-passage distance. `limit` is a cap that under-fills only when there aren't
+- **D1. Discovery always serves the ranked list.** `b2 similar` and the plugin's Similar
+  list rank by best-passage distance. `limit` is a cap that under-fills only when there aren't
   enough scorable notes. No statistic computed over the anchor's own candidates may hide a
   candidate or empty the list, so an empty list means "nothing to compare", never "nothing
   relates". The z-score only paints the strength band. Row order, band and any future fold
@@ -128,16 +135,17 @@ that code comments and the other docs cite.
   passed in.
 - **E2. `cargo test` is fast, deterministic and model-free.** Model quality is measured by
   the eval harness, out of CI. `#[ignore]` is forbidden.
-- **E3. `Vault` is the one typed API, and both adapters are dumb:** deserialize, one façade
-  call, serialize. Dependencies point from adapters to core, never back. Façade operations
-  are added when a command needs them.
+- **E3. `Vault` is the one typed API, and every adapter is dumb.** The `b2` CLI is the only
+  code that calls the façade: parse, one façade call, render. The Obsidian plugin calls
+  `b2` and holds no engine logic. Dependencies point from adapters to core, never back.
+  Façade operations are added when a command needs them, and removed when none does.
 - **E4. Errors shown to people are generic and actionable.** Internal detail goes to logs
   and `B2_DEBUG`.
-- **E5. Rendering is a trust boundary.** Note content and model output are untrusted. There
-  is one Markdown-to-HTML path, and it sanitizes. Every value B2 puts into its own chrome is
-  escaped. The CSP is a second layer, never the only one. A note's link never navigates the
-  webview: web links are handed to the OS behind a scheme allow-list, and every other scheme
-  is refused.
+- **E5. Rendering is a trust boundary.** Note content and model output are untrusted. In
+  the plugin's own views they reach the DOM only through Obsidian's `MarkdownRenderer` or
+  as text, never as assigned HTML. An embed inside a passage is shown as a plain link, so a
+  card never loads an image or a whole note. A citation is a plugin control, not a link the
+  model wrote. How a note itself renders is Obsidian's concern, not B2's.
 
 ## C. Concurrency
 
@@ -151,7 +159,7 @@ that code comments and the other docs cite.
 
 ## K. Keyboard
 
-- **K1. The desktop app is fully operable from the keyboard.** Every pointer action has a
-  keyboard path, focus is always visible, and overlays trap and restore focus. Every chord
-  is declared in one registry (the macOS menu bar's included), is rebindable, and is checked
-  for conflicts.
+- **K1. No plugin action is reachable only by mouse.** Every action in a B2 view is also an
+  Obsidian command, so it can be bound and found in the command palette, and the views can
+  be walked with the arrow keys. Obsidian owns the bindings: the plugin ships no default
+  hotkeys.

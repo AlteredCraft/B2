@@ -5,10 +5,10 @@ Guidance for Claude Code (claude.ai/code) and other agents working in this repos
 
 ## What B2 is for
 
-B2 is my daily notes app, built to replace Obsidian. Obsidian is a good place to keep notes
-and a poor place to think with them. B2 keeps what it gets right (plain Markdown in a folder
-I own, usable by any editor) and adds an intelligence layer for research across what I have
-already written:
+B2 is the research layer for my Obsidian vault. Obsidian is a good place to keep notes: the
+editor, the file tree, the graph and the keyboard are its job. B2 is a local engine, used
+through an Obsidian plugin and a `b2` command, that adds an intelligence layer for research
+across what I have already written:
 
 - **Find the connections I haven't made.** Every note shows the related notes it isn't
   linked to yet, and **Why?** explains what the two have in common, with citations.
@@ -17,6 +17,11 @@ already written:
 - **Get answers I can check.** Search says "no matches" when the vault holds no evidence,
   and chat answers only from my notes, citing each claim.
 - **Let agents work the vault too.** Every command has a `--json` form.
+
+B2 was its own desktop app until 2026-11-29. That app is deleted (ADR-0024) and kept at the
+git tag `desktop-final`. A custom interface may return if daily use shows Obsidian is the
+limit. Until an `observed` issue says so, do not rebuild what Obsidian already does: an
+editor, a file tree, a graph view, a hotkey system.
 
 Two ideas shape every decision. Protect them:
 
@@ -29,9 +34,11 @@ B2 suggests; I decide what gets linked, typed and kept.
 
 ## How work starts
 
-The build-out is done. The work now is using B2 every day and fixing what that shows.
+The engine is built. The plugin is not finished: [docs/roadmap.md](docs/roadmap.md) lists
+what it still has to gain and in what order. Work comes from two places.
 
-- New work starts from an issue labelled **`observed`**: what I was doing, what I expected,
+- **The roadmap**, for bringing a capability the engine already has into Obsidian.
+- **An issue labelled `observed`**, for everything else: what I was doing, what I expected,
   what happened, how often. Prefer fixing friction I hit over tuning I might need.
 - The backlog was reset on 2026-09-23. Closed ideas (rerankers, scaling, resource search,
   sync, highlights) stay closed until an observation calls for one.
@@ -47,15 +54,17 @@ The build-out is done. The work now is using B2 every day and fixing what that s
 | [docs/invariants.md](docs/invariants.md) | What must always be true, cited by id (`S2`, `D1`). **It wins any conflict.** Read the entries for the area you are changing. |
 | [docs/decisions.md](docs/decisions.md) | The few key decisions and why, cited by id (`ADR-0014`). |
 | [docs/data-model.md](docs/data-model.md) | What a vault holds: notes, links, the verbs, resources. |
-| [docs/architecture.md](docs/architecture.md) | How it's built: the crates, the index, the flows. |
+| [docs/architecture.md](docs/architecture.md) | How it's built: the parts, the index, the flows. |
 | [docs/evals.md](docs/evals.md) | Measuring search, discovery and chat quality. |
-| [docs/quickstart.md](docs/quickstart.md) | Using B2: commands, config, every environment variable. |
-| [crates/b2-desktop/CLAUDE.md](crates/b2-desktop/CLAUDE.md) | Rules for the desktop crate and `ui/`. Read it before touching either. |
+| [docs/quickstart.md](docs/quickstart.md) | Using B2: commands, the plugin, config, every environment variable. |
+| [docs/roadmap.md](docs/roadmap.md) | What the plugin gains next, the open decisions, the known gaps. The one doc about what is not built yet. |
+| [obsidian-plugin/CLAUDE.md](obsidian-plugin/CLAUDE.md) | Rules for the plugin. Read it before touching it. |
 
 Keep them short and current:
 
 - Each fact has one home. When behaviour changes, update that home in the same change.
-- Docs describe how B2 works now. History lives in GitHub Issues and git.
+- Docs describe how B2 works now. History lives in GitHub Issues and git. Plans live in
+  the roadmap and nowhere else.
 - Code comments cite an invariant id, a decision id, or a doc by name, never a section
   number.
 - Add a decision only when it is expensive to reverse and its reason can't be read off the
@@ -68,12 +77,15 @@ Keep them short and current:
 - **`b2-embed`**: the real local embedder (candle, bge). All heavy ML dependencies live here.
 - **`b2-llm`**: the real chat provider, a small sync OpenAI-compatible client. Ollama by
   default.
-- **`b2-cli`** and **`b2-desktop`** (Tauri, frontend in `ui/`): two **dumb adapters**. Parse
-  input, make one `Vault` call, render the result. The desktop reuses the CLI's `--json`
-  view types as its IPC contract.
+- **`b2-cli`**: the `b2` binary, a **dumb adapter** and the only code that calls the façade.
+  Parse input, make one `Vault` call, render the result. `b2 serve` is the same thing as a
+  long-running process.
+- **`obsidian-plugin/`** (TypeScript): the interface. It calls `b2`, parses the `--json`
+  views and paints them. It holds no engine logic.
 
-Engine logic belongs in `b2-core`, behind the façade, never in an adapter. Add a façade
-operation when a command needs it; don't pre-build surface.
+Engine logic belongs in `b2-core`, behind the façade, never in the CLI or the plugin. Add a
+façade operation when a command needs it, and remove one when no command does; don't
+pre-build surface.
 
 ## Principles
 
@@ -84,6 +96,9 @@ operation when a command needs it; don't pre-build surface.
   use tools still gets an answer. Say what is missing instead of failing or pretending.
 - **Model output is untrusted.** Chat stores nothing and never rewrites its answer, a bad
   tool call gets an error result, and rendering is a trust boundary (E5).
+- **B2's promises cover B2's writes.** Obsidian and its other plugins write to the vault by
+  their own rules. Don't route a B2 write through an Obsidian API that reformats what it
+  touches (W5).
 - **Limits are configurable and loud.** A cap gets a clear error and a setting, not a
   silent trim.
 - **The core is deterministic.** No wall clock or randomness in `b2-core`. Time is passed
@@ -98,7 +113,7 @@ operation when a command needs it; don't pre-build surface.
 make target.
 
 ```bash
-make check   # fast loop: fmt, clippy -D warnings, engine suite, ui/ suite
+make check   # fast loop: fmt, clippy -D warnings, engine suite, plugin suite
 make ci      # everything CI runs; run it before pushing
 ```
 
@@ -106,9 +121,11 @@ make ci      # everything CI runs; run it before pushing
   and the suite runs on them. The real model needs `make init`; real chat needs
   `ollama serve`.
 - **Commands that write need an explicit vault** (`-C`, a path, or `B2_VAULT_PATH`).
-- **Metal is a build switch.** `make app` picks it on Apple Silicon, and switching
+- **Metal is a build switch.** `make install` picks it on Apple Silicon, and switching
   re-embeds the vault (M2).
-- **Whole-workspace `cargo test`** embeds `ui/dist`, so run `make ui-build` first.
+- **The plugin runs the installed `b2`** (`make install`), not this checkout's
+  `target/debug` build. Run `make install` again after a change the plugin depends on. The
+  plugin's tests use the debug build (`B2_BIN`).
 - **Coverage** needs `cargo-llvm-cov` and `llvm-tools-preview`; `make doctor` checks both.
 - **A new tool in a make target** must exit non-zero on a failing input. Check that it
   does.

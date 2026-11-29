@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Dense vs Sparse"
-b2_relations:
-  - "supports [[vector-search/080-hnsw-graphs]] — see also"
+supports:
+  - "[[vector-search/080-hnsw-graphs]]"
 ---
 
 # Dense vs Sparse

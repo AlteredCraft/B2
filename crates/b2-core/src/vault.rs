@@ -9,12 +9,10 @@
 use crate::add;
 use crate::chunk::ChunkConfig;
 use crate::db;
-use crate::dirs;
 use crate::discover;
 use crate::embed::{Embedder, FakeEmbedder};
 use crate::error::{Error, Result};
 use crate::graph::{self, Direction};
-use crate::import;
 use crate::link;
 use crate::mv;
 use crate::rm;
@@ -33,8 +31,6 @@ pub use views::*;
 
 // Report types the façade returns, re-exported for the adapters.
 pub use crate::add::AddReport;
-pub use crate::dirs::DirCreateReport;
-pub use crate::import::ImportReport;
 pub use crate::ingest::{ReindexProgress, SkippedNote};
 pub use crate::mv::DirMoveReport;
 pub use crate::mv::{MoveReport, ResourceMoveReport};
@@ -237,7 +233,6 @@ impl Vault {
                 }
                 .to_string(),
                 label: n.label,
-                explanation: n.explanation,
                 origin: n.origin,
                 created,
             });
@@ -256,7 +251,6 @@ impl Vault {
                 origin: e.origin,
                 caption: e.caption,
                 embed: e.embed,
-                explanation: e.explanation,
             })
             .collect())
     }
@@ -269,7 +263,6 @@ impl Vault {
                 target: u.target,
                 relation: u.edge_type,
                 origin: u.origin,
-                explanation: u.explanation,
             })
             .collect())
     }
@@ -327,56 +320,13 @@ impl Vault {
         })
     }
 
-    /// Save a note's body, model-free. Refuses with [`Error::WriteConflict`] unless the
-    /// file still hashes to `base_revision`; frontmatter bytes are untouched.
+    /// Save a note's body, model-free (`b2 write`). Refuses with [`Error::WriteConflict`]
+    /// unless the file still hashes to `base_revision`; frontmatter bytes are untouched.
     ///
-    /// Returns the new revision of the on-disk bytes, which the editor chains its next
-    /// save on, so only an external write trips the guard.
+    /// The returned revision is read back from disk, so it describes the file rather than
+    /// our intent.
     pub fn write(&self, note_ref: &str, body: &str, base_revision: &str) -> Result<WriteReport> {
         let _op = tracing::debug_span!(target: "b2::vault", "write", note = note_ref).entered();
-        self.save_guarded(note_ref, base_revision, |parsed| {
-            parsed.replace_body(body);
-            Ok(())
-        })
-    }
-
-    /// Save a note's frontmatter verbatim: [`write`](Self::write)'s sibling (GH #79).
-    /// Body bytes are untouched, so it never re-embeds.
-    ///
-    /// The one refusal is a `---` line ([`Error::Frontmatter`]), which would end the
-    /// block early. Malformed YAML saves fine and surfaces through
-    /// [`NoteView::frontmatter_readable`].
-    pub fn write_frontmatter(
-        &self,
-        note_ref: &str,
-        frontmatter: &str,
-        base_revision: &str,
-    ) -> Result<WriteReport> {
-        let _op = tracing::debug_span!(target: "b2::vault", "write_frontmatter", note = note_ref)
-            .entered();
-        self.save_guarded(note_ref, base_revision, |parsed| {
-            if frontmatter
-                .lines()
-                .any(|l| l.trim_end_matches('\r') == "---")
-            {
-                return Err(Error::Frontmatter(
-                    "a `---` line inside frontmatter would end the block early".into(),
-                ));
-            }
-            parsed.replace_frontmatter(frontmatter);
-            Ok(())
-        })
-    }
-
-    /// The shared editor save: check `base_revision`, apply `splice` (which may refuse),
-    /// write, re-project model-free. The returned revision is read back from disk, so it
-    /// describes the file rather than our intent.
-    fn save_guarded(
-        &self,
-        note_ref: &str,
-        base_revision: &str,
-        splice: impl FnOnce(&mut note::ParsedNote) -> Result<()>,
-    ) -> Result<WriteReport> {
         let path = self.resolve_ref(note_ref)?;
         let abs = self.root.join(&path);
         let raw = fs::read_to_string(&abs)?;
@@ -384,7 +334,7 @@ impl Vault {
             return Err(Error::WriteConflict(path));
         }
         let mut parsed = note::parse(&raw);
-        splice(&mut parsed)?;
+        parsed.replace_body(body);
         fs::write(&abs, parsed.as_str())?;
         ingest::project_file(self.ctx(), &path)?;
         let final_raw = fs::read_to_string(&abs)?;
@@ -394,53 +344,13 @@ impl Vault {
         })
     }
 
-    /// Every indexed note as a [`NoteSummary`], path-ordered, for the file tree.
+    /// Every indexed note as a [`NoteSummary`], path-ordered.
     pub fn list_notes(&self) -> Result<Vec<NoteSummary>> {
         let _op = tracing::debug_span!(target: "b2::vault", "list_notes").entered();
         Ok(db::all_notes(&self.conn)?
             .into_iter()
             .map(|(path, title)| NoteSummary { path, title })
             .collect())
-    }
-
-    /// Every inventoried resource as a [`ResourceSummary`], path-ordered.
-    pub fn list_resources(&self) -> Result<Vec<ResourceSummary>> {
-        let _op = tracing::debug_span!(target: "b2::vault", "list_resources").entered();
-        Ok(db::list_resources(&self.conn)?
-            .into_iter()
-            .map(|r| ResourceSummary {
-                path: r.path,
-                class: r.class,
-                size: r.size,
-                mtime: r.mtime,
-            })
-            .collect())
-    }
-
-    /// Every folder in the vault (sorted, empty ones included, dot-folders skipped).
-    /// Read live off the filesystem, never the index, so the tree matches disk.
-    pub fn list_dirs(&self) -> Result<Vec<String>> {
-        let _op = tracing::debug_span!(target: "b2::vault", "list_dirs").entered();
-        dirs::list_dirs(&self.root)
-    }
-
-    /// Read a resource's bytes, for an adapter's viewer.
-    ///
-    /// Inventory-checked before touching the filesystem, so a note's link can never
-    /// read an arbitrary file; [`Error::ResourceNotFound`] otherwise. Size limits are
-    /// the adapter's call.
-    pub fn read_resource_bytes(&self, path: &str) -> Result<Vec<u8>> {
-        let _op = tracing::debug_span!(target: "b2::vault", "read_resource_bytes", path).entered();
-        self.require_resource(path)?;
-        Ok(fs::read(self.root.join(path))?)
-    }
-
-    /// The absolute path of an inventoried resource, for handing to the OS.
-    /// Inventory-checked like [`read_resource_bytes`](Self::read_resource_bytes).
-    pub fn resource_path(&self, path: &str) -> Result<PathBuf> {
-        let _op = tracing::debug_span!(target: "b2::vault", "resource_path", path).entered();
-        self.require_resource(path)?;
-        Ok(self.root.join(path))
     }
 
     /// The fallback card's data for one resource: inventory metadata plus backlinks.
@@ -703,14 +613,21 @@ impl Vault {
         let mut out = Vec::new();
         for c in discover::candidates(&self.conn, &anchor, limit, grade)? {
             let title = db::note_title(&self.conn, &c.note_path)?;
-            let evidence = db::chunk_text(&self.conn, c.evidence_chunk_id)?
-                .map(|t| snippet(&t))
-                .unwrap_or_default();
+            let stored = db::chunk_passage(&self.conn, c.evidence_chunk_id)?;
+            let passage_byte_range = stored.as_ref().map(|p| BodyRange {
+                start: p.char_start,
+                end: p.char_end,
+            });
+            let (passage, passage_heading_path) =
+                stored.map(|p| (p.text, p.heading_path)).unwrap_or_default();
             out.push(SimilarView {
                 path: c.note_path,
                 title,
                 score: c.score,
-                evidence,
+                evidence: snippet(&passage),
+                passage,
+                passage_heading_path,
+                passage_byte_range,
                 z: c.z,
             });
         }
@@ -826,17 +743,11 @@ impl Vault {
     }
 
     /// Commit a typed connection `src --type--> dst` (`b2 link`, flow ③) to the source's
-    /// frontmatter `b2_relations:`, never the body (ADR-0010). `edge_type` must be a core
+    /// frontmatter, under the key named for the verb, never the body (ADR-0010). `edge_type` must be a core
     /// verb ([`Error::InvalidRelation`]). Idempotent: an existing edge writes nothing.
     ///
     /// Re-projection embeds, so adapters open with the index's embedder.
-    pub fn link(
-        &self,
-        src_ref: &str,
-        dst_ref: &str,
-        edge_type: &str,
-        explanation: Option<&str>,
-    ) -> Result<LinkReport> {
+    pub fn link(&self, src_ref: &str, dst_ref: &str, edge_type: &str) -> Result<LinkReport> {
         let _op = tracing::debug_span!(
             target: "b2::vault", "link",
             src = src_ref, dst = dst_ref, edge_type
@@ -864,12 +775,12 @@ impl Vault {
         }
 
         // The title is the filename, so B2 writes no alias.
-        let spec = link::render_relation(edge_type, &dst_path, explanation);
+        let entry = link::render_relation(&dst_path);
 
-        // 1. Markdown first: append to frontmatter b2_relations: (never the body, G2).
+        // 1. Markdown first: append to the verb's frontmatter list (never the body, G2).
         let abs = self.root.join(&src_path);
         let mut parsed = note::parse(&fs::read_to_string(&abs)?);
-        parsed.add_relation(&spec)?;
+        parsed.add_relation(edge_type, &entry)?;
         fs::write(&abs, parsed.as_str())?;
 
         // 2. Re-project, so the edge materializes from the line just written.
@@ -939,39 +850,6 @@ impl Vault {
         let _op = tracing::debug_span!(target: "b2::vault", "add", path).entered();
         let created = self.today()?;
         add::add_note(self.embed_ctx(), path, title, content, &created)
-    }
-
-    /// Create a new, empty note model-free (the desktop's New note). No embedder, so a
-    /// fake-opened vault can't write foreign vectors into a real space (M2).
-    pub fn create_note(&self, path: &str) -> Result<AddReport> {
-        let _op = tracing::debug_span!(target: "b2::vault", "create", path).entered();
-        let created = self.today()?;
-        add::create_note(self.ctx(), path, None, None, &created)
-    }
-
-    /// Import a file's bytes verbatim into folder `dir` (`""` for the root) as
-    /// `file_name`: the desktop's drag onto the tree. Classified as the walk would.
-    /// Model-free.
-    ///
-    /// Never clobbers ([`Error::ImportTargetExists`]): the path is the identity
-    /// (ADR-0003). If projection fails the file is removed again.
-    pub fn import_file(&self, dir: &str, file_name: &str, bytes: &[u8]) -> Result<ImportReport> {
-        let _op = tracing::debug_span!(target: "b2::vault", "import", dir, file_name).entered();
-        import::import_bytes(self.ctx(), dir, file_name, bytes)
-    }
-
-    /// [`import_file`](Self::import_file) from a path (an OS file picker), keeping the
-    /// file's name.
-    pub fn import_path(&self, dir: &str, source: &Path) -> Result<ImportReport> {
-        let _op = tracing::debug_span!(target: "b2::vault", "import_path", dir).entered();
-        import::import_path(self.ctx(), dir, source)
-    }
-
-    /// Create the folder `dir`, parents included. Touches only the filesystem: folders
-    /// have no index rows (see [`list_dirs`](Self::list_dirs)).
-    pub fn create_dir(&self, dir: &str) -> Result<DirCreateReport> {
-        let _op = tracing::debug_span!(target: "b2::vault", "mkdir", dir).entered();
-        dirs::create_dir(&self.root, dir)
     }
 
     /// Today's date (`YYYY-MM-DD`) from SQLite, so `b2-core` reads no wall clock itself.

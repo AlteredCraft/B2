@@ -1,51 +1,15 @@
 //! CLI tests: run the built `b2` binary against a temp copy of the golden vault and
 //! assert its output. They prove the wiring and output shape, not engine behavior.
 
+mod common;
+
+use common::{golden_vault, run, run_in, stderr, stdout};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// The golden note the graph assertions hang off (L1: a note is its path).
 const MEMORY_PATH: &str = "concepts/memory.md";
-
-/// A temp copy of the golden vault; keep the returned guard alive for the test.
-fn golden_vault() -> (tempfile::TempDir, PathBuf) {
-    let tmp = tempfile::TempDir::new().unwrap();
-    let root = tmp.path().join("vault");
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/golden-vault");
-    copy_dir(&src, &root);
-    (tmp, root)
-}
-
-fn copy_dir(src: &Path, dst: &Path) {
-    std::fs::create_dir_all(dst).unwrap();
-    for entry in std::fs::read_dir(src).unwrap() {
-        let entry = entry.unwrap();
-        let from = entry.path();
-        let to = dst.join(entry.file_name());
-        if from.is_dir() {
-            copy_dir(&from, &to);
-        } else {
-            std::fs::copy(&from, &to).unwrap();
-        }
-    }
-}
-
-/// Run `b2 <args...>` under the fake embedder, so CI never runs the real model.
-fn run(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_b2"))
-        .env("B2_EMBEDDER", "fake")
-        .args(args)
-        .output()
-        .expect("b2 binary runs")
-}
-
-/// Run `b2 -C <vault> <args...>`.
-fn run_in(vault: &Path, args: &[&str]) -> Output {
-    let mut full = vec!["-C", vault.to_str().unwrap()];
-    full.extend_from_slice(args);
-    run(&full)
-}
 
 /// Run `b2 <args...>` with `B2_VAULT_PATH` set and no `-C`.
 fn run_with_vault_env(vault: &Path, args: &[&str]) -> Output {
@@ -78,13 +42,6 @@ fn run_in_stdin(vault: &Path, args: &[&str], input: &str) -> Output {
         .write_all(input.as_bytes())
         .expect("write to child stdin");
     child.wait_with_output().expect("b2 binary runs")
-}
-
-fn stdout(o: &Output) -> String {
-    String::from_utf8(o.stdout.clone()).unwrap()
-}
-fn stderr(o: &Output) -> String {
-    String::from_utf8(o.stderr.clone()).unwrap()
 }
 
 /// The rows of a `search --json` payload, an object since GH #202 (it also carries D2's
@@ -563,7 +520,7 @@ fn write_json_returns_path_and_new_revision() {
     assert!(out.status.success(), "{}", stderr(&out));
     let v: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["path"], "concepts/memory.md");
-    // The revision a later save chains on (the desktop's guard token).
+    // The revision a later save chains on (the save guard's token).
     assert!(v["revision"].as_str().is_some_and(|s| !s.is_empty()));
 }
 
@@ -577,7 +534,7 @@ fn write_unknown_note_fails_cleanly() {
     assert!(!err.contains("panicked"), "no stack trace: {err}");
 }
 
-// --- explain: a note's connections with their why -----------------------------
+// --- explain: a note's connections ---------------------------------------------
 
 #[test]
 fn explain_shows_connections_human_and_json() {
@@ -588,8 +545,6 @@ fn explain_shows_connections_human_and_json() {
     let out = stdout(&human);
     assert!(out.contains("spaced-repetition"), "header: {out}");
     assert!(out.contains("supports"), "{out}");
-    assert!(out.contains("why:"), "the explanation is labelled: {out}");
-    assert!(out.contains("forgetting curve"), "{out}");
 
     let json = run_in(&root, &["--json", "explain", "notes/spaced-repetition"]);
     assert!(json.status.success(), "{}", stderr(&json));
@@ -600,7 +555,7 @@ fn explain_shows_connections_human_and_json() {
     let conns = v["connections"].as_array().expect("connections array");
     assert_eq!(conns.len(), 2);
     assert!(conns.iter().all(|c| c["direction"] == "outbound"));
-    // The bare body link and the typed `b2_relations:` entry.
+    // The bare body link and the typed frontmatter link.
     assert!(conns
         .iter()
         .any(|c| c["label"] == "references" && c["origin"] == "inline"));
@@ -889,6 +844,27 @@ fn similar_lists_candidates_json_and_human() {
     );
 }
 
+/// The card carries its passage verbatim and where it sits, for an adapter that renders
+/// Markdown and opens the note there (GH #232).
+#[test]
+fn similar_json_carries_the_passage_and_its_place_in_the_note() {
+    let (_g, root) = discovery_vault();
+    let s = similar(&root, "alpha.md");
+    let beta = s.iter().find(|c| c["path"] == "beta.md").unwrap();
+    let text = "A short note about beta.";
+    assert_eq!(beta["evidence"], text);
+    assert_eq!(beta["passage"], text);
+    assert!(
+        beta.get("passage_heading_path").is_some_and(Value::is_null),
+        "present and null before any heading: {beta}"
+    );
+    assert_eq!(
+        beta["passage_byte_range"],
+        serde_json::json!({ "start": 0, "end": text.len() }),
+        "byte offsets into the body, frontmatter excluded"
+    );
+}
+
 #[test]
 fn similar_excludes_already_linked() {
     let (_g, root) = discovery_vault();
@@ -1014,9 +990,7 @@ fn similar_explain_unknown_note_fails_cleanly() {
 fn link_writes_frontmatter_and_shows_in_both_directions() {
     let (_g, root) = discovery_vault();
     let src = root.join("alpha.md");
-    assert!(!std::fs::read_to_string(&src)
-        .unwrap()
-        .contains("b2_relations:"));
+    assert!(!std::fs::read_to_string(&src).unwrap().contains("supports:"));
 
     let out = run_in(
         &root,
@@ -1027,10 +1001,9 @@ fn link_writes_frontmatter_and_shows_in_both_directions() {
 
     let body = std::fs::read_to_string(&src).unwrap();
     assert!(
-        body.contains("b2_relations:"),
-        "link must append to frontmatter: {body}"
+        body.contains("supports:\n  - \"[[beta]]\"\n"),
+        "link must append the link under the verb's key: {body}"
     );
-    assert!(body.contains("supports"), "the verb is written: {body}");
 
     let a = run_in(&root, &["--json", "neighbors", "alpha.md"]);
     let av: Value = serde_json::from_slice(&a.stdout).unwrap();
@@ -1322,7 +1295,7 @@ fn rm_json_shape() {
     );
 }
 
-/// `-r` is the CLI's stand-in for the desktop's confirm dialog.
+/// `-r` is the confirmation a folder delete asks for.
 #[test]
 fn rm_folder_requires_recursive() {
     let (_g, root) = reindexed();

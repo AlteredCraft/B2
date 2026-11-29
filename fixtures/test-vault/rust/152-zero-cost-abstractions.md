@@ -1,8 +1,8 @@
 ---
 type: note
 title: "Zero-Cost Abstractions"
-b2_relations:
-  - "supports [[rust/172-zero-cost-abstractions]] — see also"
+supports:
+  - "[[rust/172-zero-cost-abstractions]]"
 ---
 
 # Zero-Cost Abstractions

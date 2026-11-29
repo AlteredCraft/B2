@@ -1,8 +1,8 @@
 ---
 type: note
 title: "The Map of Content"
-b2_relations:
-  - "contradicts [[pkm/183-linking-your-thinking]] — see also"
+contradicts:
+  - "[[pkm/183-linking-your-thinking]]"
 ---
 
 # The Map of Content
