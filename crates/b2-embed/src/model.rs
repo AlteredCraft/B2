@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn files_present_is_loads_own_precondition() {
-        // The desktop's `semantic` probe relies on this (GH #133): the file check never
+        // A `semantic` probe relies on this (GH #133): the file check never
         // overstates the model, and a corrupt model still fails in `load`.
         let tmp = tempfile::TempDir::new().unwrap();
         let config = EmbedConfig {

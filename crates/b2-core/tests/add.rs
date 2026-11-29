@@ -1,11 +1,11 @@
-//! `b2 add` and `create_note`: the new note lands on disk and is immediately live in the
+//! `b2 add`: the new note lands on disk and is immediately live in the
 //! index (graph and search).
 
 mod common;
 
 use b2_core::vault::Vault;
 use b2_core::Error;
-use common::{count, index_conn, reindexed_vault, MEMORY_PATH};
+use common::{reindexed_vault, MEMORY_PATH};
 use std::fs;
 
 #[test]
@@ -145,69 +145,6 @@ fn add_refuses_a_path_a_folder_occupies() {
         root.join("notes/taken.md").is_dir(),
         "the folder is untouched"
     );
-}
-
-#[test]
-fn create_note_writes_a_minimal_note_model_free() {
-    let tmp = tempfile::TempDir::new().unwrap();
-    let (vault, root) = reindexed_vault(tmp.path());
-    let before = vault.embed_status().unwrap();
-    let vectors_before = count(&index_conn(&root), "embeddings");
-
-    let report = vault.create_note("inbox/idea").unwrap();
-    assert_eq!(report.path, "inbox/idea.md");
-
-    // No title: the display title is the filename (data-model.md).
-    let text = fs::read_to_string(root.join("inbox/idea.md")).unwrap();
-    assert!(!text.contains("b2id"), "nothing is stamped: {text}");
-    // GH #80.
-    assert!(!text.contains("type:"), "{text}");
-    assert!(text.contains("created:"), "{text}");
-    assert!(!text.contains("title:"), "{text}");
-
-    assert!(vault.explain("inbox/idea").is_ok());
-    assert!(vault.explain(&report.path).is_ok());
-    assert!(vault
-        .list_notes()
-        .unwrap()
-        .iter()
-        .any(|n| n.path == "inbox/idea.md"));
-
-    // Model-free. Measured on the vector table: a body-less note counts as embedded
-    // vacuously, so the coverage fraction would hide a stray vector.
-    let conn = index_conn(&root);
-    assert_eq!(count(&conn, "chunks WHERE note_path = 'inbox/idea.md'"), 0);
-    assert_eq!(
-        count(&conn, "embeddings"),
-        vectors_before,
-        "create_note must never embed"
-    );
-
-    let after = vault.embed_status().unwrap();
-    assert_eq!(after.total, before.total + 1);
-    assert_eq!(
-        after.embedded,
-        before.embedded + 1,
-        "a body-less note waits for no vector, so it must not sit outside the fraction"
-    );
-}
-
-#[test]
-fn create_note_refuses_clobber_and_invalid_paths() {
-    let tmp = tempfile::TempDir::new().unwrap();
-    let (vault, _root) = reindexed_vault(tmp.path());
-
-    let err = vault.create_note("concepts/memory").unwrap_err();
-    assert!(matches!(err, Error::AddTargetExists(p) if p == "concepts/memory.md"));
-    for bad in ["../escape", "/abs/path", "  "] {
-        assert!(
-            matches!(
-                vault.create_note(bad).unwrap_err(),
-                Error::AddDestination(_)
-            ),
-            "path {bad:?} must be rejected"
-        );
-    }
 }
 
 #[test]

@@ -67,24 +67,6 @@ pub enum Error {
     #[error("note already exists: {0}")]
     AddTargetExists(String),
 
-    /// An import was given an invalid destination: a name with separators, or a path
-    /// that is empty, absolute, escaping or dot-prefixed.
-    #[error("invalid import destination: {0}")]
-    ImportDestination(String),
-
-    /// An import would overwrite an existing file. Separate from
-    /// [`Error::AddTargetExists`] because the file may not be a note.
-    #[error("file already exists: {0}")]
-    ImportTargetExists(String),
-
-    /// `create_dir` was given an invalid folder path.
-    #[error("invalid folder path: {0}")]
-    DirDestination(String),
-
-    /// `create_dir` would land on an existing file or folder.
-    #[error("folder already exists: {0}")]
-    DirTargetExists(String),
-
     /// A save's `base_revision` no longer matches the file: it changed on disk since it
     /// was read. The path is for debug detail only.
     #[error("write conflict: {0} changed on disk since it was read")]

@@ -101,11 +101,11 @@ pub enum ApiKeySource {
     /// No key: the Local configuration.
     #[default]
     None,
-    /// [`ENV_API_KEY`]: the CLI's only source, the desktop's override.
+    /// [`ENV_API_KEY`]: the CLI's only source, and an override of a remembered key.
     Environment,
-    /// Remembered in the desktop's macOS Keychain (GH #176).
+    /// Remembered by the adapter in a secret store (GH #176).
     Stored,
-    /// Held for this run only, when the Keychain refuses.
+    /// Held for this run only, when the secret store refuses.
     Session,
 }
 
@@ -402,7 +402,7 @@ mod tests {
         assert_eq!(stored.api_key.as_deref(), Some("sk-from-the-keychain"));
         assert_eq!(stored.api_key_source, ApiKeySource::Stored);
 
-        // The Keychain refused: in force for this run only.
+        // The secret store refused: in force for this run only.
         let session = keyless
             .clone()
             .with_api_key(Some("sk-typed-just-now"), ApiKeySource::Session);

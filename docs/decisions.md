@@ -99,18 +99,21 @@ B2 is a local tool whose I/O is a file walk, a SQLite handle and one HTTP stream
 A runtime buys nothing and costs a large dependency tree. Everything is sync, and cancelling
 a stream is returning early from a blocking read.
 
-`make no-tokio` gates it, because one dependency added with default features can pull the
-whole async HTTP stack back in while every other check stays green. That happened once
-(GH #174). The only runtime in the tree is Tauri's, in the desktop host.
+`make no-tokio` gates it across the whole workspace, because one dependency added with
+default features can pull the whole async HTTP stack back in while every other check stays
+green. That happened once (GH #174). `b2 serve` is a blocking read loop on stdin, so the
+long-running mode needs no runtime either.
 
-## ADR-0012. One typed façade, two dumb adapters
+## ADR-0012. One typed façade, thin adapters
 
 *Invariant E3.*
 
 Two front ends over one engine grow into two subtly different products unless the boundary
-is enforced. So `Vault` is the only API, each CLI or desktop command is parse, one call,
-render, and the desktop reuses the CLI's `--json` view types as its IPC contract. A fix in
-the core fixes both, and the app inherits the engine's tests.
+is enforced. So `Vault` is the only API, and the `b2` CLI is the only code that calls it:
+each command, one-shot or under `b2 serve`, is parse, one call, render. The Obsidian plugin
+sits one step further out. It calls `b2`, reads the same `--json` views a terminal or an
+agent gets, and holds no engine logic. A fix in the core fixes every surface, and the plugin
+inherits the engine's tests.
 
 ## ADR-0014. Discovery always serves the ranked list
 
@@ -144,3 +147,39 @@ What it taught:
   corpus.
 - Folding the weak tail of a real query's results was measured and doesn't pay. The fused
   order isn't an evidence order, so that complaint is reranking work, not disclosure work.
+
+## ADR-0024. B2 runs inside Obsidian, as a plugin over a local engine
+
+*Invariants E3, E5, K1. Decided 2026-11-29.*
+
+B2 began as its own desktop app, built to replace Obsidian. The reason for a second app was
+that Obsidian hid non-Markdown files, and its "detect all file extensions" setting removed
+that reason. What B2 has that Obsidian lacks is the intelligence layer: evidence-checked
+search, the related notes I have not linked, typed links, cited chat, and a CLI agents can
+drive. Obsidian already does the editor, the file tree, the graph and the keyboard, and
+does them better than a second app would. So the desktop app and its frontend were deleted,
+and the only interface is an Obsidian plugin over the same engine. The last commit that
+holds the app is tagged `desktop-final`.
+
+The plugin talks to the engine through the `b2` binary, moving to one long-running
+`b2 serve` per vault over stdio. A spawn per call is fast for reads over stored vectors
+(12 ms on a 941-note vault) and unusable for anything that loads the embedding model (6 s).
+
+What this gives up:
+
+- **Mobile.** The plugin runs a local binary, so it is desktop only.
+- **A vault only B2 writes to.** The W invariants hold for B2's own writes and no further.
+  Obsidian rewrites links on rename and reformats YAML when a property is edited.
+- **A rendering boundary B2 owns end to end.** B2 controls its own panels only (E5).
+- **The typed graph view and one keyboard registry.** Obsidian's graph shows links without
+  their type, and Obsidian's hotkey settings replace the registry (K1).
+- **Driving the UI in tests.** Obsidian has no headless harness, so the plugin stays thin
+  and its logic lives in modules that run under node.
+- **A self-contained install.** B2 is three installs: Obsidian, the `b2` binary, the model.
+
+Ruled out: a local HTTP server (a port and an attack surface for something one parent
+process uses), and compiling the engine to WASM or a Node addon (it loses Metal and puts a
+440 MB model inside Electron's renderer; its only gain is mobile).
+
+A custom interface can return if daily use shows Obsidian is the limit. The engine and the
+CLI do not depend on Obsidian, so that would be a new adapter, not a rewrite.

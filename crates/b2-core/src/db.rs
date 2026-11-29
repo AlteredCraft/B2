@@ -178,8 +178,8 @@ fn enter_wal_mode(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Whether an error is lock contention. `SQLITE_LOCKED` too, because the desktop opens
-/// the index from more than one thread.
+/// Whether an error is lock contention. `SQLITE_LOCKED` too, for a host that opens the
+/// index from more than one thread.
 fn is_locked(err: &Error) -> bool {
     matches!(err, Error::Sqlite(e) if matches!(
         e.sqlite_error_code(),
@@ -530,15 +530,6 @@ pub fn resource_stat(conn: &Connection, path: &str) -> Result<Option<(i64, Optio
         .optional()?)
 }
 
-/// One `list_resources` row: a resource's identity and stat for the file tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResourceListing {
-    pub path: String,
-    pub class: String,
-    pub size: i64,
-    pub mtime: Option<i64>,
-}
-
 /// One resource's full inventory row: the fallback card's metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResourceDetail {
@@ -546,20 +537,6 @@ pub struct ResourceDetail {
     pub size: i64,
     pub mtime: Option<i64>,
     pub content_hash: String,
-}
-
-/// Every inventoried resource, path-ordered.
-pub fn list_resources(conn: &Connection) -> Result<Vec<ResourceListing>> {
-    let mut stmt = conn.prepare("SELECT path, class, size, mtime FROM resources ORDER BY path")?;
-    let rows = stmt.query_map([], |r| {
-        Ok(ResourceListing {
-            path: r.get(0)?,
-            class: r.get(1)?,
-            size: r.get(2)?,
-            mtime: r.get(3)?,
-        })
-    })?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
 }
 
 /// One resource's [`ResourceDetail`], or `None` when not inventoried.
@@ -817,7 +794,7 @@ pub fn embedding_space_exists(conn: &Connection) -> Result<bool> {
 /// Ensure the vector tables exist for `(model_id, dim)`, recorded in `meta`. A model swap
 /// drops and recreates them empty, so vectors never go silently stale (M2).
 ///
-/// Serialized and atomic like [`migrate`] (C1): the desktop's reindex and a
+/// Serialized and atomic like [`migrate`] (C1): a `b2 serve` reindex and a terminal
 /// `b2 reindex` can overlap, and one's `DROP` after the other's `CREATE` breaks it.
 pub fn ensure_embedding_space(conn: &Connection, model_id: &str, dim: usize) -> Result<()> {
     if embedding_space_matches(conn, model_id, dim)? {

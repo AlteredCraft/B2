@@ -614,7 +614,7 @@ mod tests {
         assert!(models_from(serde_json::from_str("{}").unwrap()).is_empty());
     }
 
-    /// The setup view crosses to a webview, so it must never carry the bearer token.
+    /// The setup view crosses to a host's UI, so it must never carry the bearer token.
     #[test]
     fn the_setup_view_reports_a_key_without_carrying_it() {
         let config = LlmConfig {

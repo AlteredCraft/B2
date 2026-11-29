@@ -34,10 +34,13 @@ that code comments and the other docs cite.
 - **W3. The on-command writes are a closed list:**
   - `b2 link` appends one link under the verb's key in frontmatter.
   - The move repair (W2).
-  - The editor save and the frontmatter save: a byte-exact splice of bytes you wrote,
-    guarded by a content-hash revision.
-  - Import: the bytes handed over, copied verbatim.
-  - Create, move and delete of notes, resources and folders, on explicit command.
+  - `b2 write`: a byte-exact splice of the body you supply, guarded by a content-hash
+    revision.
+  - `b2 add` creates a note. `b2 mv` and `b2 rm` move and delete notes, resources and
+    folders.
+
+  These rules cover B2's own writes. Obsidian and its other plugins write to the vault by
+  their own rules (ADR-0024).
 - **W4. B2 never deletes, moves or repairs your files on its own.** Orphans, dangling links
   and moves made outside B2 are surfaced, never silently fixed.
 - **W5. Round trips are lossless.** `parse → serialize → parse` is byte-identical outside
@@ -52,7 +55,8 @@ that code comments and the other docs cite.
 - **L1. A note's identity is its vault-relative path, and every edge is keyed by path.**
   Nothing is stamped into a file. A move made through B2 rewrites the inbound link text and
   re-keys the index as one operation, and a move that fails leaves every file as it was. A
-  move made outside B2 is a delete plus a create: inbound links dangle visibly (G5).
+  move made outside B2 is a delete plus a create: inbound links dangle visibly (G5), unless
+  the tool that moved the file rewrote them, as Obsidian's rename does.
 - **L2. A note's title is its filename.** A frontmatter `title:` is round-tripped and inert.
 - **L3. Resources (non-`.md` files) share the identity model.** Path-keyed, index-only, no
   sidecars. B2 reads a resource and never writes its bytes.
@@ -105,8 +109,8 @@ that code comments and the other docs cite.
 
 ## D. What gets shown
 
-- **D1. Discovery always serves the ranked list.** `b2 similar` and the related-notes pane
-  rank by best-passage distance. `limit` is a cap that under-fills only when there aren't
+- **D1. Discovery always serves the ranked list.** `b2 similar` and the plugin's Similar
+  list rank by best-passage distance. `limit` is a cap that under-fills only when there aren't
   enough scorable notes. No statistic computed over the anchor's own candidates may hide a
   candidate or empty the list, so an empty list means "nothing to compare", never "nothing
   relates". The z-score only paints the strength band. Row order, band and any future fold
@@ -131,16 +135,17 @@ that code comments and the other docs cite.
   passed in.
 - **E2. `cargo test` is fast, deterministic and model-free.** Model quality is measured by
   the eval harness, out of CI. `#[ignore]` is forbidden.
-- **E3. `Vault` is the one typed API, and both adapters are dumb:** deserialize, one façade
-  call, serialize. Dependencies point from adapters to core, never back. Façade operations
-  are added when a command needs them.
+- **E3. `Vault` is the one typed API, and every adapter is dumb.** The `b2` CLI is the only
+  code that calls the façade: parse, one façade call, render. The Obsidian plugin calls
+  `b2` and holds no engine logic. Dependencies point from adapters to core, never back.
+  Façade operations are added when a command needs them, and removed when none does.
 - **E4. Errors shown to people are generic and actionable.** Internal detail goes to logs
   and `B2_DEBUG`.
-- **E5. Rendering is a trust boundary.** Note content and model output are untrusted. There
-  is one Markdown-to-HTML path, and it sanitizes. Every value B2 puts into its own chrome is
-  escaped. The CSP is a second layer, never the only one. A note's link never navigates the
-  webview: web links are handed to the OS behind a scheme allow-list, and every other scheme
-  is refused.
+- **E5. Rendering is a trust boundary.** Note content and model output are untrusted. In
+  the plugin's own views they reach the DOM only through Obsidian's `MarkdownRenderer` or
+  as text, never as assigned HTML. An embed inside a passage is shown as a plain link, so a
+  card never loads an image or a whole note. A citation is a plugin control, not a link the
+  model wrote. How a note itself renders is Obsidian's concern, not B2's.
 
 ## C. Concurrency
 
@@ -154,7 +159,7 @@ that code comments and the other docs cite.
 
 ## K. Keyboard
 
-- **K1. The desktop app is fully operable from the keyboard.** Every pointer action has a
-  keyboard path, focus is always visible, and overlays trap and restore focus. Every chord
-  is declared in one registry (the macOS menu bar's included), is rebindable, and is checked
-  for conflicts.
+- **K1. No plugin action is reachable only by mouse.** Every action in a B2 view is also an
+  Obsidian command, so it can be bound and found in the command palette, and the views can
+  be walked with the arrow keys. Obsidian owns the bindings: the plugin ships no default
+  hotkeys.

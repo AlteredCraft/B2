@@ -162,7 +162,7 @@ fn parse_request(line: &[u8]) -> (Value, Result<Op, CliError>) {
 }
 
 /// What outlives a request: the vault's root, and the embedding model once a request has
-/// needed it. The vault itself is opened fresh per request, as the CLI and the desktop do,
+/// needed it. The vault itself is opened fresh per request, as every one-shot command does,
 /// so an index deleted and rebuilt underneath the session is picked up at once (S2).
 struct Session {
     root: PathBuf,

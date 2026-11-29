@@ -1,13 +1,12 @@
 # CLAUDE.md: `obsidian-plugin/`
 
 Rules for the Obsidian plugin. They add to the [root CLAUDE.md](../CLAUDE.md); everything
-there still applies. The plan this plugin follows, with its phases and open decisions, is
-[docs/proposals/2026-11-26-obsidian-plugin-port.md](../docs/proposals/2026-11-26-obsidian-plugin-port.md).
-Read its "Status" section first.
+there still applies. What the plugin gains next, with its phases and open decisions, is
+[docs/roadmap.md](../docs/roadmap.md). Read "Where things stand" first.
 
 ## What the plugin is
 
-The third dumb adapter over the engine (E3), after `b2-cli` and `b2-desktop`. Obsidian is the
+B2's only interface (ADR-0024): a thin client of the `b2` binary (E3). Obsidian is the
 editor, the file tree and the keyboard. The plugin adds what Obsidian lacks: the related
 notes I have not linked, typed links, and later search and cited chat. It is desktop only,
 because it runs the local `b2` binary.
@@ -36,7 +35,7 @@ what "linked" or "similar" means belongs in `b2-core`, behind the `Vault` façad
 | `src/settingsdata.ts` | The `Settings` type, defaults, load and validation. Pure. |
 | `src/b2.ts` | Every read call to `b2`, its argument lists and parsers. Pure. |
 | `src/b2index.ts` | Version check, reindex runner, cancel. Pure. |
-| `src/strength.ts` | The strength band, copied from `ui/src/strength.ts`. |
+| `src/strength.ts` | The strength band: the dots a Similar card shows for its z. Pure. |
 
 Pure means no `obsidian` import, so the module runs under node's test runner. Put logic
 there and keep the two Obsidian-facing files thin: nothing can test them outside Obsidian.
@@ -50,7 +49,7 @@ make test-plugin    # builds this checkout's b2, runs the suite against it (fake
 
 - The suite calls the real `b2`. Without `B2_BIN` it uses whatever `b2` is on PATH, which may
   be an older build with a different output shape. `make test-plugin` sets it.
-- `make ci` does not run the plugin suite yet. Run `make test-plugin` yourself.
+- `make check` runs the suite, and `make ci` runs the build and the suite.
 - My vault loads the plugin through a symlink:
   `<vault>/.obsidian/plugins/b2-similar -> obsidian-plugin/`. So a build here is live after a
   plugin reload. `data.json` (my saved settings) lands in this folder and is git-ignored.
@@ -85,7 +84,7 @@ an error Obsidian swallowed. Test a fresh open (detach the leaf first), not only
   `passage` field when the binary serves it.
 - **`b2 link` writes the note from outside Obsidian.** A note open with unsaved edits can
   lose one side. Routing writes through Obsidian (`Vault.process`) is open decision 1 in the
-  proposal; do not paper over it in the plugin.
+  roadmap; do not paper over it in the plugin.
 
 ## Every action is also a command
 

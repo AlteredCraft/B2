@@ -1,6 +1,3 @@
-// A copy of ui/src/strength.ts, which goes when ui/ is retired. Until then a change to the
-// bands is made in both.
-//
 // The discovery card's strength band (GH #150): a band from the candidate's z, graded
 // relative to this note's other candidates and nothing more. A candidate with no z gets no
 // band: no statistic was computed, so none is claimed.

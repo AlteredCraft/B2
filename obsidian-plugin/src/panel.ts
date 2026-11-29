@@ -1,7 +1,7 @@
 // The B2 panel as pure data: which rows it shows, in what order, how the arrow keys walk
 // them, what each card can do, and the panel's words. The view (similarview.ts) paints
 // these and the arrow keys walk the same list, so the order you see and the order you walk
-// cannot drift. Modelled on ui/src/sidenav.ts.
+// cannot drift.
 
 import {
   B2Error,
@@ -311,8 +311,7 @@ export function similarEmptyText(status: Status | null): string {
   return "Nothing unlinked has stored vectors to compare. A reindex may still be filling them.";
 }
 
-/** The status bar item: how much of the vault semantic ranking can see. The classes are
- *  ui/src/coverage.ts's. */
+/** The status bar item: how much of the vault semantic ranking can see. */
 export function statusLine(s: Status): { text: string; tooltip: string } {
   const { embedded: n, total: m } = s;
   const open = "Click to open the B2 panel.";

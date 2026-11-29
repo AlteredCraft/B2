@@ -107,7 +107,7 @@ fn body_hash(body: &str) -> String {
 }
 
 /// Embed-phase progress, reported per batch. Counts cover only the notes that (re)embed
-/// this run, not the whole vault. Field names are the JSON keys the desktop frontend reads.
+/// this run, not the whole vault. Field names are the JSON keys `b2 serve` emits.
 #[derive(Debug, Clone, Serialize)]
 pub struct ReindexProgress {
     /// Vault-relative path of the note currently embedding.
@@ -409,8 +409,8 @@ pub fn ingest_vault(conn: &Connection, vault_root: &Path, embedder: &dyn Embedde
 pub fn project_file(ctx: ProjectionCtx, rel_path: &str) -> Result<()> {
     let p = project_note_and_chunks(ctx, rel_path, Rechunk::IfBodyChanged)?;
     project_edges(ctx.conn, rel_path, &p.body, &p.relations)?;
-    // A saved body may reuse cached vectors (e.g. undo). Complete coverage lets the
-    // desktop skip embedding, so restore its centroid here, with no model call (S3).
+    // A saved body may reuse cached vectors (e.g. undo). Complete coverage means no
+    // embed pass will follow, so restore its centroid here, with no model call (S3).
     if db::embedding_space_exists(ctx.conn)? && db::note_fully_embedded(ctx.conn, rel_path)? {
         db::refresh_note_centroid(ctx.conn, rel_path)?;
     }

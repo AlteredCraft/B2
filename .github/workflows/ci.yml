@@ -1,7 +1,7 @@
 # The repo's one enforcement point (GH #87 §2). Every check lives in `make ci`; this file is
 # only the environment it needs, so CI can't drift from a local run.
 #
-# macos-latest: B2 ships on macOS only, and the Xcode CLT there supply the WebView and `make`.
+# macos-latest: B2 runs on macOS only, and the Xcode CLT there supply `make`.
 #
 # Model-free: no `b2 init`, tests run under `B2_EMBEDDER=fake`. Real-model evals stay out of CI.
 
@@ -43,11 +43,11 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: ui/package-lock.json
+          cache-dependency-path: obsidian-plugin/package-lock.json
 
       # `npm ci` so lockfile drift is an error, not a silent rewrite.
-      - name: Install frontend dependencies
-        run: npm --prefix ui ci
+      - name: Install the plugin's dependencies
+        run: npm --prefix obsidian-plugin ci
 
       # The gate: the same command as a local run.
       - run: make ci

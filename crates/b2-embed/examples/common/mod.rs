@@ -13,8 +13,9 @@ use b2_embed::{provision, EmbedConfig, LocalEmbedder};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-/// The strength-band z landmarks the desktop paints (`ui/src/strength.ts`, GH #182),
-/// restated because they are UI copy; `make eval`'s calibration block re-measures them.
+/// The strength-band z landmarks the plugin paints (`obsidian-plugin/src/strength.ts`,
+/// GH #182), restated because they are UI copy; `make eval`'s calibration block
+/// re-measures them.
 pub const BAND_STRONG_Z: f64 = 2.52;
 pub const BAND_CLEAR_Z: f64 = 1.96;
 

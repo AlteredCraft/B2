@@ -101,8 +101,7 @@ pub enum Command {
         content: Option<String>,
     },
     /// Replace a note's **body** with Markdown piped on stdin — the CLI/agent editing
-    /// surface (the counterpart to the desktop editor's save). NOTE is a vault-relative
-    /// path; the note must already exist (`b2 add` creates one). Pipe the body
+    /// surface. NOTE is a vault-relative path; the note must already exist (`b2 add` creates one). Pipe the body
     /// **alone** — the frontmatter (including the typed links B2 appends) is
     /// left untouched, so no `---` block. The note is re-projected (chunks + FTS + graph)
     /// so the index stays live; a later `b2 reindex` fills the changed body's vectors.
@@ -230,8 +229,8 @@ pub enum Command {
 
 /// Which model to chat with, and where it lives — shared by `ask` and `chat`. Precedence
 /// is the `B2_VAULT_PATH` convention exactly: an explicit flag beats the environment beats
-/// the default. Resolution lives once in `b2_llm::LlmConfig`, so the desktop's settings
-/// layer over the same base — which is why these are plain options, not clap `env` args.
+/// the default. Resolution lives once in `b2_llm::LlmConfig`, which is why these are plain
+/// options, not clap `env` args.
 #[derive(Args, Debug)]
 pub struct LlmArgs {
     /// The OpenAI-compatible base URL of your model server

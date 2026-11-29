@@ -60,8 +60,8 @@ of two places, and B2 never copies between them (G2):
 | **Frontmatter** | A link listed under a key, and the key is the verb: `supports: ["[[path]]"]` | A verb, `origin=frontmatter`. |
 
 - You write body links. B2 reads them and never adds one.
-- `b2 link` and the app's **Link** append one link under `references:`, `supports:` or
-  `contradicts:` and never touch the body. You can write entries by hand too, and so can
+- `b2 link`, which the plugin's **Link as…** calls, appends one link under `references:`,
+  `supports:` or `contradicts:` and never touches the body. You can write entries by hand too, and so can
   Obsidian's properties panel, where a typed link is an ordinary clickable property.
 - YAML carries the structure, so B2 parses only the link. The value is a list of links, or
   one link on its own. Quote each one: an unquoted `[[path]]` is a nested YAML list.
@@ -96,7 +96,7 @@ B2 never writes a reciprocal link into the target.
 ### Dangling links
 
 A link whose target matches no note and no resource is still an edge (G5). It keeps the
-text you wrote, shows as unresolved in `b2 neighbors`, `b2 explain` and the app, and heals
+text you wrote, shows as unresolved in `b2 neighbors`, `b2 explain` and the plugin's panel, and heals
 on the next reindex once the target exists. Renaming a note outside B2 produces exactly
 this.
 
@@ -119,10 +119,8 @@ file to identify it.
 ## Resources
 
 Every non-`.md` file is a resource: inventoried by path, classed by extension (`text`,
-`html`, `pdf`, `image`, `media`, `binary`), content-hashed, shown in the file tree, and
-linkable from a note. `b2 mv` moves one and repairs inbound links exactly as it does for a
-note. Importing one (a drag from Finder, `Vault::import_file`) copies its bytes verbatim; a
-dropped `.md` arrives as a note.
+`html`, `pdf`, `image`, `media`, `binary`), content-hashed, and linkable from a note.
+`b2 mv` moves one and repairs inbound links exactly as it does for a note.
 
 Two limits today:
 
@@ -132,9 +130,9 @@ Two limits today:
 
 ## Folders
 
-B2 proxies the filesystem: create (an occupied target is refused), move (links into the
-folder are repaired), delete. Empty folders work everywhere, because the tree is read from
-disk and not from the index.
+Folders are yours and are never indexed. `b2 mv` moves one whole and repairs the links
+into it, and `b2 rm -r` deletes one with everything inside. Creating a folder is left to
+Obsidian or the shell.
 
 ## The golden vault
 

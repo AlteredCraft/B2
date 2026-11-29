@@ -2,7 +2,7 @@
   "name": "b2-obsidian",
   "version": "0.0.1",
   "private": true,
-  "description": "Spike: B2's Similar list as an Obsidian sidebar panel.",
+  "description": "B2 in Obsidian: the related notes a note does not link yet, and typed links, from the local B2 index.",
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && esbuild src/main.ts --bundle --external:obsidian --external:electron --platform=node --format=cjs --target=es2021 --outfile=main.js",

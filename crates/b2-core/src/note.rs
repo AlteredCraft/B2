@@ -78,8 +78,7 @@ impl ParsedNote {
         }
     }
 
-    /// The frontmatter YAML verbatim, fences excluded, or `None` with no block. Feeds the
-    /// desktop's frontmatter drawer.
+    /// The frontmatter YAML verbatim, fences excluded, or `None` with no block.
     pub fn frontmatter(&self) -> Option<&str> {
         self.fm.map(|f| &self.raw[f.content_start..f.content_end])
     }
@@ -104,25 +103,6 @@ impl ParsedNote {
             }
         }
         // A body starting with `---` could even introduce a frontmatter block.
-        self.reparse();
-    }
-
-    /// Replace the frontmatter YAML with `new_yaml` verbatim (`Vault::write_frontmatter`,
-    /// GH #79). No block gains one; empty `new_yaml` removes it. A missing final newline is
-    /// added. The façade refuses a top-level `---` line, which would end the block early.
-    pub fn replace_frontmatter(&mut self, new_yaml: &str) {
-        let mut block = new_yaml.to_string();
-        if !block.is_empty() && !block.ends_with('\n') {
-            block.push('\n');
-        }
-        match self.fm {
-            Some(f) if block.is_empty() => self.raw.replace_range(..f.body_start, ""),
-            Some(f) => self
-                .raw
-                .replace_range(f.content_start..f.content_end, &block),
-            None if block.is_empty() => {}
-            None => self.raw.insert_str(0, &format!("---\n{block}---\n")),
-        }
         self.reparse();
     }
 
@@ -408,36 +388,6 @@ mod tests {
         assert!(!broken.frontmatter_readable());
         assert_eq!(broken.frontmatter(), Some("title: \"unclosed\ntags: [a\n"));
         assert!(!parse("---\njust a sentence\n---\nbody\n").frontmatter_readable());
-    }
-
-    #[test]
-    fn replace_frontmatter_splices_only_between_the_fences() {
-        let mut note = parse("---\nb2id: 01A\ntitle: Old\n---\nThe body stays.\n");
-        note.replace_frontmatter("b2id: 01A\ntags: [new]\n");
-        assert_eq!(
-            note.as_str(),
-            "---\nb2id: 01A\ntags: [new]\n---\nThe body stays.\n"
-        );
-        assert_eq!(note.body(), "The body stays.\n");
-        assert_eq!(note.fields().tags, vec!["new"]);
-    }
-
-    #[test]
-    fn replace_frontmatter_adds_the_missing_final_newline() {
-        // Otherwise the closing fence would join the last YAML line.
-        let mut note = parse("---\nb2id: 01A\n---\nbody\n");
-        note.replace_frontmatter("b2id: 01A\ntitle: X");
-        assert_eq!(note.as_str(), "---\nb2id: 01A\ntitle: X\n---\nbody\n");
-    }
-
-    #[test]
-    fn replace_frontmatter_creates_and_removes_the_block() {
-        let mut note = parse("only a body\n");
-        note.replace_frontmatter("b2id: 01A\n");
-        assert_eq!(note.as_str(), "---\nb2id: 01A\n---\nonly a body\n");
-        note.replace_frontmatter("");
-        assert_eq!(note.as_str(), "only a body\n");
-        assert_eq!(note.frontmatter(), None);
     }
 
     #[test]

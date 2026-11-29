@@ -53,8 +53,7 @@ pub enum EmbedError {
     #[error("model load failed: {0}")]
     Load(String),
 
-    /// [`EmbedConfig::set_model`] got an id not in [`AVAILABLE_MODELS`]. Reachable only
-    /// from the desktop settings picker.
+    /// [`EmbedConfig::set_model`] got an id not in [`AVAILABLE_MODELS`].
     #[error("unknown embedding model '{0}'")]
     UnknownModel(String),
 }

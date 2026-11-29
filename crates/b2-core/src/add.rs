@@ -4,10 +4,11 @@
 //! the core clock-free.
 
 use crate::error::{Error, Result};
-use crate::ingest::{self, EmbedCtx, ProjectionCtx};
+use crate::ingest::{self, EmbedCtx};
 use crate::note::yaml_quote;
 use serde::Serialize;
-use std::io::Write;
+use std::fs;
+use std::io::{self, Write};
 use std::path::Path;
 
 /// The created note's `.md`-normalized path, its identity (L1).
@@ -31,20 +32,6 @@ pub fn add_note(
     Ok(AddReport { path: rel })
 }
 
-/// The model-free [`add_note`] (the desktop's New note): projected without embedding,
-/// as `Vault::write` does. Same refusals.
-pub fn create_note(
-    ctx: ProjectionCtx,
-    path_input: &str,
-    title: Option<&str>,
-    content: Option<&str>,
-    created: &str,
-) -> Result<AddReport> {
-    let rel = write_new_note(ctx.root, path_input, title, content, created)?;
-    ingest::project_file(ctx, &rel)?;
-    Ok(AddReport { path: rel })
-}
-
 /// Validate, render and write the new file, refusing to clobber. Returns its path.
 fn write_new_note(
     vault_root: &Path,
@@ -55,13 +42,30 @@ fn write_new_note(
 ) -> Result<String> {
     let rel = crate::pathspec::normalize_rel_md(path_input).map_err(Error::AddDestination)?;
     let doc = render_note(title, content, created);
-    // The create itself is the refusal (see `place_new`).
-    crate::import::place_new(
-        &vault_root.join(&rel),
-        || Error::AddTargetExists(rel.clone()),
-        |file| file.write_all(doc.as_bytes()),
-    )?;
+    place_new(&vault_root.join(&rel), &rel, doc.as_bytes())?;
     Ok(rel)
+}
+
+/// Create the file at `abs` (with parent folders) and write `bytes`, or leave nothing
+/// behind. `create_new` is the refusal itself, one syscall, so a file appearing
+/// concurrently can't be overwritten.
+fn place_new(abs: &Path, rel: &str, bytes: &[u8]) -> Result<()> {
+    if let Some(parent) = abs.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut file = match fs::File::create_new(abs) {
+        Ok(f) => f,
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            return Err(Error::AddTargetExists(rel.to_string()))
+        }
+        Err(e) => return Err(e.into()),
+    };
+    if let Err(e) = file.write_all(bytes) {
+        drop(file); // close before unlinking, for every platform
+        let _ = fs::remove_file(abs);
+        return Err(e.into());
+    }
+    Ok(())
 }
 
 /// Render a new note: minimal frontmatter, then the body after a blank line. Seeds only

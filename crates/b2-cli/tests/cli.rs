@@ -520,7 +520,7 @@ fn write_json_returns_path_and_new_revision() {
     assert!(out.status.success(), "{}", stderr(&out));
     let v: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["path"], "concepts/memory.md");
-    // The revision a later save chains on (the desktop's guard token).
+    // The revision a later save chains on (the save guard's token).
     assert!(v["revision"].as_str().is_some_and(|s| !s.is_empty()));
 }
 
@@ -1295,7 +1295,7 @@ fn rm_json_shape() {
     );
 }
 
-/// `-r` is the CLI's stand-in for the desktop's confirm dialog.
+/// `-r` is the confirmation a folder delete asks for.
 #[test]
 fn rm_folder_requires_recursive() {
     let (_g, root) = reindexed();

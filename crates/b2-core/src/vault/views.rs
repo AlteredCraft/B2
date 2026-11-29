@@ -1,5 +1,6 @@
 //! The display-ready views the façade returns: what the CLI prints (human and `--json`)
-//! and what the desktop reuses as its IPC contract (`ui/src/types.ts` mirrors them).
+//! and what `b2 serve` sends the Obsidian plugin, which parses them in
+//! `obsidian-plugin/src/b2.ts`.
 
 use crate::ingest::SkippedNote;
 use serde::Serialize;
@@ -149,15 +150,6 @@ pub struct NoteView {
 pub struct NoteSummary {
     pub path: String,
     pub title: Option<String>,
-}
-
-/// One resource's identity for the file tree.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ResourceSummary {
-    pub path: String,
-    pub class: String,
-    pub size: i64,
-    pub mtime: Option<i64>,
 }
 
 /// The resource fallback card's data: inventory metadata plus inbound backlinks.

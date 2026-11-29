@@ -32,8 +32,7 @@ pub enum CliError {
     /// `reindex --cancel` found a run whose lock holds no readable pid yet.
     #[error("the running reindex recorded no pid")]
     ReindexPidUnknown,
-    /// `rm` on a folder without `--recursive`: the CLI's stand-in for the desktop's
-    /// confirm dialog.
+    /// `rm` on a folder without `--recursive`, the confirmation a folder delete asks for.
     #[error("folder delete requires --recursive: {0}")]
     RecursiveRequired(String),
     /// `write` with stdin on a terminal: refuse rather than hang waiting for input.
@@ -174,8 +173,8 @@ pub fn user_message(err: &CliError) -> String {
             "{} Or point --llm-url (or B2_LLM_URL) at a different one.",
             unreachable_message(endpoint)
         ),
-        // Something answered and refused, a different mistake from nothing listening. The
-        // Ollama-root hint is the app's alone: only its card has asked the daemon.
+        // Something answered and refused, a different mistake from nothing listening. No
+        // Ollama-root hint: that needs the setup probe, which the CLI never runs.
         CliError::Llm(LlmError::Refused { endpoint, status, message }) => {
             refusal_message(endpoint, *status, message, None)
         }
@@ -256,7 +255,7 @@ mod tests {
         assert!(config.contains("[embedder]"), "{config}");
     }
 
-    /// The sentences are b2-llm's, shared with the desktop; the CLI adds only its flags.
+    /// The sentences are b2-llm's; the CLI adds only its flags.
     #[test]
     fn chat_setup_failures_use_the_shared_sentence_plus_the_cli_flag() {
         let endpoint = "http://localhost:1234/v1";

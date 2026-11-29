@@ -1,6 +1,6 @@
 //! Model wiring: which embedder a vault opens with, and which chat provider answers.
-//! The rules themselves live in `b2-embed` and `b2-llm`, shared with the desktop; this
-//! module only lays the CLI's flags over them.
+//! The rules themselves live in `b2-embed` and `b2-llm`; this module only lays the CLI's
+//! flags over them.
 
 use crate::args::LlmArgs;
 use crate::error::CliError;
