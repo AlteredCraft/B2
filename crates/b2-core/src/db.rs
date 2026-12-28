@@ -96,10 +96,13 @@ fn on_sqlite_profile(event: TraceEvent<'_>) {
 /// idempotent migration. Safe to call on a fresh or an already-built index.
 pub fn open(path: &Path) -> Result<Connection> {
     let mut conn = Connection::open(path)?;
-    conn.trace_v2(
+    // Diagnostics only, so a connection without it is still a good one.
+    if let Err(error) = conn.trace_v2(
         TraceEventCodes::SQLITE_TRACE_PROFILE,
         Some(on_sqlite_profile),
-    );
+    ) {
+        tracing::warn!(target: "b2::sqlite", %error, "statement timing is unavailable");
+    }
     // execute_batch tolerates the row PRAGMA mmap_size returns.
     // busy_timeout: two writers can race (a save during the background embed); set
     // explicitly rather than relying on rusqlite's default.
