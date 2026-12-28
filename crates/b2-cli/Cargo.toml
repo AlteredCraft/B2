@@ -22,7 +22,7 @@ thiserror = "2.0.18"
 ctrlc = "3.4"
 # `reindex --cancel` sends the same SIGINT to the lock's pid (GH #55). A safe `kill(2)`
 # wrapper, already in the tree via ctrlc. Unix-only, as is B2.
-nix = { version = "0.31", default-features = false, features = ["signal"] }
+nix = { version = "0.32", default-features = false, features = ["signal"] }
 # The opt-in JSON Lines log sink (B2_LOG/B2_DEBUG).
 tracing-subscriber = { version = "0.3.20", features = ["env-filter", "json"] }
 

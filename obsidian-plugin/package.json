@@ -9,9 +9,9 @@
     "test": "node --experimental-strip-types --test --test-reporter=spec \"src/**/*.test.ts\""
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
-    "obsidian": "^1.14.4",
-    "typescript": "^7.0.2"
+    "obsidian": "^1.16.0",
+    "typescript": "^7.1.2"
   }
 }
