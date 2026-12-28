@@ -40,3 +40,4 @@ logs/embed-compare-*.jsonl
 # The groundedness eval's append-only results log (the chat harness, crates/b2-llm/evals/):
 # one JSON line per scored run, machine-local (the numbers depend on the machine's models).
 crates/b2-llm/evals/results.jsonl
+/.openidea/
